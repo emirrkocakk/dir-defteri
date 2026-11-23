@@ -1,0 +1,12 @@
+# Ücretsiz plandaki özel repoda GitHub bu dosyayı uygulamaz; bu yüzden satırlar yorumda.
+# Şimdilik inceleyiciler elle eklenir: CONTRIBUTING.md → "Kim onaylıyor?".
+# GitHub Pro'ya (Student Developer Pack) geçilirse satır başlarındaki # kaldırılır.
+# Sonraki eşleşen satır öncekini ezer; genelden özele sıralıdır.
+
+# *                    @emirrkocakk @emirbozpinar @agokcenn1 @Onurozcan57 @EMiRALAGOZ1
+# /backend/            @agokcenn1
+# /frontend/           @Onurozcan57
+# /docs/               @emirbozpinar
+# /.github/            @EMiRALAGOZ1
+# /docker-compose.yml  @EMiRALAGOZ1
+# /openapi.yaml        @agokcenn1 @Onurozcan57

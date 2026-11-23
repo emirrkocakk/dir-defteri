@@ -1,0 +1,48 @@
+name: Görev / Özellik
+description: Gereksinim ya da use case kimliğine bağlı bir iş
+title: "[FR-xx] "
+labels: ["tip:ozellik"]
+body:
+  - type: input
+    id: gereksinim
+    attributes:
+      label: Gereksinim / use case kimliği
+      description: docs/gereksinimler.md veya docs/kalite-ve-test.md'den (K0)
+      placeholder: FR-05, UC-03
+    validations:
+      required: true
+  - type: textarea
+    id: aciklama
+    attributes:
+      label: Açıklama
+      description: Ne yapılacak, neden?
+    validations:
+      required: true
+  - type: textarea
+    id: kabul
+    attributes:
+      label: Kabul kriteri
+      description: Bitti sayılması için doğru olması gerekenler (Given/When/Then olabilir)
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: testler
+    attributes:
+      label: İlgili test case'ler
+      placeholder: TC-05, TC-17
+  - type: input
+    id: sure
+    attributes:
+      label: Tahmini süre (saat)
+      placeholder: "6"
+    validations:
+      required: true
+  - type: dropdown
+    id: alan
+    attributes:
+      label: Alan
+      options: [backend, frontend, api, ci, genel]
+    validations:
+      required: true
