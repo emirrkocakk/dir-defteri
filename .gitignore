@@ -1,0 +1,31 @@
+# Bağımlılıklar
+node_modules/
+
+# Derleme çıktıları
+dist/
+build/
+*.tsbuildinfo
+
+# Ortam değişkenleri (.env.example tutulur)
+.env
+.env.*
+!.env.example
+
+# Test ve kapsam
+coverage/
+playwright-report/
+test-results/
+
+# Loglar
+*.log
+npm-debug.log*
+
+# Editör / işletim sistemi
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code yerel ayarları
+.claude/settings.local.json

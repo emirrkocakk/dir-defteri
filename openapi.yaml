@@ -1,0 +1,360 @@
+openapi: 3.1.0
+info:
+  title: DIR Defteri API
+  version: 0.1.0
+  description: >
+    Faz 2'de tanımlanan API kontratının ilk taslağı. Kod bu dosyaya uyar; değişiklik önce
+    burada yapılır (frontend ve backend sorumlusunun onayıyla). Kimlik doğrulama httpOnly
+    çerezdeki JWT ile yapılır.
+servers:
+  - url: http://localhost:3000/api
+security:
+  - cookieAuth: []
+
+paths:
+  /auth/register:
+    post:
+      summary: Kayıt (UC-01, FR-01)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201': { description: Kullanıcı oluşturuldu, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      summary: Giriş; oturum çerezini ayarlar (UC-01, FR-01)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { description: Giriş başarılı, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /teams:
+    post:
+      summary: Ekip oluşturma; oluşturan Lider olur (UC-01, FR-02)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTeamRequest' }
+      responses:
+        '201': { description: Ekip oluşturuldu, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '422': { $ref: '#/components/responses/Error' }
+  /teams/{teamId}/invites:
+    post:
+      summary: Davet bağlantısı üretme — Lider (UC-01, FR-02, FR-13)
+      parameters: [ { $ref: '#/components/parameters/TeamId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [member, evaluator] }
+      responses:
+        '201':
+          description: Tek kullanımlık, 7 gün geçerli davet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, expiresAt]
+                properties:
+                  token: { type: string }
+                  expiresAt: { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /invites/{token}/accept:
+    post:
+      summary: Davete katılma (UC-01)
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Ekibe katıldı, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '410': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /teams/{teamId}/tasks:
+    post:
+      summary: Görev oluşturma ve atama — Lider (UC-02, FR-03, FR-04)
+      parameters: [ { $ref: '#/components/parameters/TeamId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTaskRequest' }
+      responses:
+        '201': { description: Görev oluşturuldu, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    get:
+      summary: Ekibin görevleri (UC-02)
+      parameters: [ { $ref: '#/components/parameters/TeamId' } ]
+      responses:
+        '200':
+          description: Görev listesi
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        '404': { $ref: '#/components/responses/Error' }
+  /tasks/{taskId}/no-ai:
+    put:
+      summary: Görevi "YZ kullanılmadı" olarak işaretleme (UC-03, FR-06)
+      parameters: [ { $ref: '#/components/parameters/TaskId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [noAiUsed]
+              properties:
+                noAiUsed: { type: boolean }
+      responses:
+        '200': { description: Güncellendi, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /tasks/{taskId}/ai-records:
+    post:
+      summary: YZ kaydı ekleme — atanmış üye (UC-03, FR-05, FR-16)
+      parameters: [ { $ref: '#/components/parameters/TaskId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AiRecordInput' }
+      responses:
+        '201': { description: Taslak kayıt, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /ai-records/{recordId}:
+    patch:
+      summary: Kaydı düzenleme; onaylıysa onay düşer (FR-15, FR-14)
+      parameters: [ { $ref: '#/components/parameters/RecordId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AiRecordPatch' }
+      responses:
+        '200': { description: Güncellendi, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /ai-records/{recordId}/score:
+    put:
+      summary: D, I, R puanlama; DIR% döner — kayıt sahibi (UC-04, FR-07–FR-09)
+      parameters: [ { $ref: '#/components/parameters/RecordId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScoreInput' }
+      responses:
+        '200': { description: Puanlandı, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /ai-records/{recordId}/review:
+    post:
+      summary: Onaylama veya düzeltmeye gönderme — sahibi dışındaki üye (UC-05, FR-10)
+      parameters: [ { $ref: '#/components/parameters/RecordId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewInput' }
+      responses:
+        '200': { description: Durum güncellendi, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /teams/{teamId}/declaration:
+    get:
+      summary: Faz için DIR beyanını dışa aktarma — Lider (UC-06, FR-11)
+      parameters:
+        - { $ref: '#/components/parameters/TeamId' }
+        - { name: phase, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 5 } }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [markdown, pdf] } }
+      responses:
+        '200':
+          description: Beyan dosyası; bekleyen kayıt sayısı X-Pending-Records başlığında
+          headers:
+            X-Pending-Records: { schema: { type: integer, minimum: 0 } }
+          content:
+            text/markdown: { schema: { type: string } }
+            application/pdf: { schema: { type: string, format: binary } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    cookieAuth: { type: apiKey, in: cookie, name: session }
+  parameters:
+    TeamId: { name: teamId, in: path, required: true, schema: { type: string, format: uuid } }
+    TaskId: { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+    RecordId: { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Error:
+      description: Hata
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, examples: [VETO_LOW_REVIEW, SELF_REVIEW_FORBIDDEN, VALIDATION_ERROR, INVITE_EXPIRED] }
+        message: { type: string }
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email }
+        studentNo: { type: string, maxLength: 20 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    User:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        studentNo: { type: string }
+    CreateTeamRequest:
+      type: object
+      required: [name, course, term]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        course: { type: string, maxLength: 100 }
+        term: { type: string, maxLength: 20 }
+        minMembers: { type: integer, minimum: 1, default: 6 }
+        maxMembers: { type: integer, minimum: 1, default: 7 }
+    Team:
+      type: object
+      required: [id, name, members]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        course: { type: string }
+        term: { type: string }
+        minMembers: { type: integer }
+        maxMembers: { type: integer }
+        members:
+          type: array
+          items:
+            type: object
+            required: [userId, name, role]
+            properties:
+              userId: { type: string, format: uuid }
+              name: { type: string }
+              role: { type: string, enum: [lead, member, evaluator] }
+    CreateTaskRequest:
+      type: object
+      required: [phase, title, assigneeIds]
+      properties:
+        phase: { type: integer, minimum: 1, maximum: 5 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 10000 }
+        dueDate: { type: string, format: date }
+        assigneeIds: { type: array, items: { type: string, format: uuid } }
+        highRisk: { type: boolean, default: false }
+    Task:
+      type: object
+      required: [id, teamId, phase, title, highRisk, noAiUsed, assigneeIds]
+      properties:
+        id: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        phase: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        dueDate: { type: string, format: date }
+        highRisk: { type: boolean }
+        noAiUsed: { type: boolean }
+        assigneeIds: { type: array, items: { type: string, format: uuid } }
+    AiRecordInput:
+      type: object
+      required: [tool, purpose, prompt, outputSummary, humanIntervention, verificationEvidence]
+      properties:
+        tool: { type: string, enum: [claude, chatgpt, copilot, other] }
+        toolOther: { type: string, maxLength: 100 }
+        purpose: { type: string, minLength: 1, maxLength: 10000 }
+        prompt: { type: string, minLength: 1, maxLength: 10000 }
+        outputSummary: { type: string, minLength: 1, maxLength: 10000 }
+        humanIntervention: { type: string, maxLength: 10000, description: Boşsa "pasif devretme" uyarısı döner }
+        verificationEvidence: { type: string, maxLength: 10000 }
+        acknowledgeSecretWarning: { type: boolean, default: false, description: FR-16 uyarısını kullanıcı onayladıysa true }
+    AiRecordPatch:
+      type: object
+      minProperties: 1
+      properties:
+        purpose: { type: string, maxLength: 10000 }
+        prompt: { type: string, maxLength: 10000 }
+        outputSummary: { type: string, maxLength: 10000 }
+        humanIntervention: { type: string, maxLength: 10000 }
+        verificationEvidence: { type: string, maxLength: 10000 }
+        acknowledgeSecretWarning: { type: boolean }
+    ScoreInput:
+      type: object
+      required: [d, i, r, dReason, iReason, rReason]
+      properties:
+        d: { type: integer, minimum: 1, maximum: 5 }
+        i: { type: integer, minimum: 1, maximum: 5 }
+        r: { type: integer, minimum: 1, maximum: 5 }
+        dReason: { type: string, minLength: 1, maxLength: 2000 }
+        iReason: { type: string, minLength: 1, maxLength: 2000 }
+        rReason: { type: string, minLength: 1, maxLength: 2000 }
+    ReviewInput:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, request_changes] }
+        comment: { type: string, maxLength: 2000, description: request_changes için zorunlu }
+    AiRecord:
+      type: object
+      required: [id, taskId, ownerId, status, tool, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        taskId: { type: string, format: uuid }
+        ownerId: { type: string, format: uuid }
+        status: { type: string, enum: [draft, pending_review, approved, changes_requested] }
+        tool: { type: string }
+        purpose: { type: string }
+        prompt: { type: string }
+        outputSummary: { type: string }
+        humanIntervention: { type: string }
+        verificationEvidence: { type: string }
+        score:
+          type: [object, 'null']
+          properties:
+            d: { type: integer }
+            i: { type: integer }
+            r: { type: integer }
+            dirPercent: { type: [number, 'null'], description: '(d*i*r*8)/10; veto ise 0' }
+            vetoed: { type: boolean }
+        warnings:
+          type: array
+          items: { type: string, enum: [PASSIVE_DELEGATION, SECRET_PATTERN, VETO_LOW_REVIEW] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
