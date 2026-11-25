@@ -295,7 +295,7 @@ export interface paths {
         get?: never;
         /**
          * D, I, R puanlama; DIR% döner — kayıt sahibi (UC-04, FR-07–FR-09)
-         * @description Görev yüksek riskliyse ve R < 4 ise dirPercent 0, vetoed true ve VETO_LOW_REVIEW uyarısı döner (200; bu bir hata değil uyarıdır). Kayıt "approved" ise puan değişikliği de onayı düşürür (FR-15, APPROVAL_RESET).
+         * @description Puan DIR V2'ye göre hesaplanır (R-20): dirPercent = Math.floor((d*i*r*8)/10), band ile döner. Görev yüksek riskliyse ve R < 4 ise dirPercent 0, vetoed true ve VETO_LOW_REVIEW uyarısı döner (200; bu bir hata değil uyarıdır). Kayıt FR-16 uyarısı onaylanarak kaydedildiyse (gizlilik vetosu) gönderilen d yerine d = 1 kaydedilir, dirPercent 0, vetoed true ve VETO_PRIVACY uyarısı döner (TC-25). Veto edilen kaydın bandı 0-10'dur. Kayıt "approved" ise puan değişikliği de onayı düşürür (FR-15, APPROVAL_RESET).
          */
         put: operations["scoreRecord"];
         post?: never;
@@ -601,8 +601,14 @@ export interface components {
             dReason: string;
             iReason: string;
             rReason: string;
-            /** @description (d*i*r*8)/10, en fazla bir ondalık (ör. 3.2, 80); veto ise 0 */
+            /** @description DIR V2 (R-20): Math.floor((d*i*r*8)/10), aşağı yuvarlanmış tam sayı (ör. (1,1,1) → 0, (2,1,2) → 3, (4,4,4) → 51, (5,4,5) → 80); veto ise 0 */
             dirPercent: number;
+            /**
+             * @description dirPercent'in DIR V2 bandı (FR-08, R-20); veto ise '0-10'. Arayüz etiketi: 0-10 Bant 1 Pasif devretme, 11-35 Bant 2 Sınırlı katılım, 36-60 Bant 3 Etkin ve dengeli, 61-100 Bant 4 Üst düzey sorumluluk
+             * @enum {string}
+             */
+            band: "0-10" | "11-35" | "36-60" | "61-100";
+            /** @description Yüksek risk vetosu (R < 4) veya gizlilik vetosu (FR-16) */
             vetoed: boolean;
         };
         AiRecord: {
@@ -629,7 +635,7 @@ export interface components {
             reviewerId?: string | null;
             /** @description Son düzeltme isteğinin açıklaması */
             reviewComment?: string | null;
-            warnings: ("PASSIVE_DELEGATION" | "SECRET_PATTERN" | "VETO_LOW_REVIEW" | "APPROVAL_RESET")[];
+            warnings: ("PASSIVE_DELEGATION" | "SECRET_PATTERN" | "VETO_LOW_REVIEW" | "VETO_PRIVACY" | "APPROVAL_RESET")[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
