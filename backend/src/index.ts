@@ -4,9 +4,14 @@ import { db } from "../prisma/db.js";
 import { createApp } from "./app.js";
 import { createPrismaUserRepository } from "./auth/userRepository.js";
 import { loadConfig } from "./config.js";
+import { createPrismaTeamService } from "./teams/teamService.js";
 
 const config = loadConfig();
-const app = createApp({ config, users: createPrismaUserRepository(db) });
+const app = createApp({
+  config,
+  users: createPrismaUserRepository(db),
+  teams: createPrismaTeamService(db),
+});
 const port = Number(process.env.PORT ?? 3000);
 
 app.listen(port, () => {

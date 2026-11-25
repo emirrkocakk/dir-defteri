@@ -1,5 +1,7 @@
 import type { CookieOptions } from "express";
+import type { Request } from "express";
 import jwt from "jsonwebtoken";
+import { HttpError } from "../http/errors.js";
 
 /** Çerez adı openapi.yaml → securitySchemes.cookieAuth ile aynı olmalı. */
 export const SESSION_COOKIE = "session";
@@ -36,4 +38,14 @@ export function verifySession(token: unknown, secret: string): string | null {
   } catch {
     return null;
   }
+}
+
+export function sessionUserId(req: Request): string {
+  if (!req.userId)
+    throw new HttpError(
+      401,
+      "UNAUTHENTICATED",
+      "Oturum yok veya süresi dolmuş."
+    );
+  return req.userId;
 }

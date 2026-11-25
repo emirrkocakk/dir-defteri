@@ -1,12 +1,13 @@
-import { Router, type Request } from "express";
+import { Router } from "express";
 import { HttpError, sendError } from "../http/errors.js";
 import { createLoginLimiter } from "./loginLimiter.js";
-import { hashPassword, verifyPassword } from "./passwords.js";
 import {
   SESSION_COOKIE,
+  sessionUserId,
   sessionCookieOptions,
   signSession,
 } from "./session.js";
+import { hashPassword, verifyPassword } from "./passwords.js";
 import {
   EmailTakenError,
   type UserRecord,
@@ -21,17 +22,6 @@ function toUser({ id, name, email, studentNo }: UserRecord) {
 /** E-posta büyük/küçük harf duyarsız tek hesap (FR-01). */
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
-}
-
-/** Oturumu güvenlik işleyicisi doğrular (app.ts → cookieAuth); burada yalnız okunur. */
-function sessionUserId(req: Request): string {
-  if (!req.userId)
-    throw new HttpError(
-      401,
-      "UNAUTHENTICATED",
-      "Oturum yok veya süresi dolmuş."
-    );
-  return req.userId;
 }
 
 interface AuthRouterOptions {

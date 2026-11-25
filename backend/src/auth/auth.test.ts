@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryUserRepository } from "../../test/memoryUserRepository.js";
 import { createApp } from "../app.js";
 import type { AppConfig } from "../config.js";
+import type { TeamService } from "../teams/teamService.js";
 
 // Beklenen değerler openapi.yaml (auth uçları, Error şeması), FR-01, T1/T2, ADR-004 ve TC-02'den
 // elle çıkarılmıştır.
@@ -15,6 +16,18 @@ const CONFIG: AppConfig = {
   trustProxy: false,
 };
 
+const unusedTeams: TeamService = {
+  listTeams: async () => [],
+  createTeam: async () => {
+    throw new Error("Ekip servisi bu testte kullanılmıyor.");
+  },
+  getTeam: async () => null,
+  listPhases: async () => null,
+  createPhase: async () => {
+    throw new Error("Ekip servisi bu testte kullanılmıyor.");
+  },
+};
+
 const PASSWORD = "Parola12"; // tam 8 karakter: kontrattaki alt sınır
 const ALICE = {
   name: "Deniz Test",
@@ -24,7 +37,12 @@ const ALICE = {
 
 function setup(config: AppConfig = CONFIG) {
   const users = createMemoryUserRepository();
-  const app = createApp({ config, users, validateResponses: true });
+  const app = createApp({
+    config,
+    users,
+    teams: unusedTeams,
+    validateResponses: true,
+  });
   return { app, users };
 }
 
