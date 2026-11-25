@@ -2,6 +2,26 @@ import { Link, Outlet } from 'react-router'
 import { useAuth } from '../auth/useAuth'
 import { Logo } from './Logo'
 
+/** Kırmızı çıkış simgesi (kapıdan dışarı ok). Yalnız süs; düğmenin adı "Çıkış yap" yazısından gelir. */
+function CikisSimgesi() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="size-4 text-red-600"
+    >
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+  )
+}
+
 export function AppLayout() {
   const { user, logout } = useAuth()
   return (
@@ -16,8 +36,9 @@ export function AppLayout() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
             >
+              <CikisSimgesi />
               Çıkış yap
             </button>
           </div>
