@@ -1,4 +1,4 @@
-import type { Task, TeamSummary, User } from '../api/client'
+import type { AiRecord, Task, TeamSummary, User } from '../api/client'
 
 // Yalnız geliştirme ve test için sahte veri. Tüm kişiler ve adresler uydurmadır;
 // gerçek kişisel veri eklemeyin (CONTRIBUTING.md → Yapılmaması gerekenler).
@@ -12,6 +12,7 @@ interface MockDurum {
   /** Kullanıcı kimliği → üyesi olduğu ekipler */
   ekipler: Record<string, TeamSummary[]>
   gorevler: Task[]
+  kayitlar: AiRecord[]
   /** Oturumdaki kullanıcının kimliği; gerçek API'de bu httpOnly çerezdeki JWT'dir. */
   oturum: string | null
   /** e-posta → son 15 dakikadaki hatalı deneme zamanları (T1, TC-02) */
@@ -64,6 +65,7 @@ function baslangic(): MockDurum {
       ],
     },
     gorevler: [{ ...DEMO_GOREV, assigneeIds: [...DEMO_GOREV.assigneeIds] }],
+    kayitlar: [],
     oturum: null,
     hataliDenemeler: {},
   }
@@ -72,7 +74,7 @@ function baslangic(): MockDurum {
 // Tarayıcıdaki mock modunda sayfa yenilense de sahte oturum kaybolmasın diye durum
 // sessionStorage'da tutulur. Bu yalnız MSW'nin kendi sahte veritabanıdır; uygulama kodu
 // hiçbir oturum bilgisini tarayıcı depolamasına yazmaz.
-const ANAHTAR = 'dir-defteri-mock-db-v2'
+const ANAHTAR = 'dir-defteri-mock-db-v3'
 const kalici = import.meta.env.MODE === 'mock' && typeof sessionStorage !== 'undefined'
 
 function yukle(): MockDurum {

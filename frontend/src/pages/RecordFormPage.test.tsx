@@ -3,8 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, DEMO_GOREV, DEMO_KULLANICI } from '../mocks/db'
 import { uygulamayiAc } from '../test/render'
 
-// UC-03 · FR-05: YZ kaydı formunun alanları (parça 2; kaydetme sonraki parçada)
+// UC-03 · FR-05: YZ kaydı formu — alanlar, doğrulama, pasif devretme sorusu, kaydetme
 const ADRES = `/gorevler/${DEMO_GOREV.id}/kayit/yeni`
+
+async function zorunlulariDoldur(user: ReturnType<typeof uygulamayiAc>['user']) {
+  await user.type(await screen.findByLabelText('Amaç'), 'Test senaryoları')
+  await user.type(screen.getByLabelText("YZ'ye ne istedin (istem)"), 'Sınır değer testleri yaz')
+  await user.type(screen.getByLabelText('Ne üretti (çıktı özeti)'), '12 test')
+}
 
 describe('YZ kaydı formu', () => {
   beforeEach(() => {
@@ -36,6 +42,65 @@ describe('YZ kaydı formu', () => {
     expect(screen.queryByLabelText('Aracın adı')).not.toBeInTheDocument()
     await user.selectOptions(await screen.findByLabelText('Kullandığın araç'), 'other')
     expect(screen.getByLabelText('Aracın adı')).toBeInTheDocument()
+  })
+
+  it('zorunlu alanlar boşken kaydetmez, alanların altında hata gösterir', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await user.click(await screen.findByRole('button', { name: 'Kaydet ve puanla' }))
+    expect(screen.getByText('Amacı yazın.')).toBeInTheDocument()
+    expect(screen.getByText("YZ'ye ne istediğinizi yazın.")).toBeInTheDocument()
+    expect(screen.getByText("YZ'nin ne ürettiğini kısaca yazın.")).toBeInTheDocument()
+    expect(db.get().kayitlar).toHaveLength(0)
+  })
+
+  it('"Diğer" seçilip araç adı boş bırakılırsa kaydetmez', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await user.selectOptions(await screen.findByLabelText('Kullandığın araç'), 'other')
+    await zorunlulariDoldur(user)
+    await user.type(screen.getByLabelText('Senin müdahalen'), 'Düzelttim')
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    expect(screen.getByText('Aracın adını yazın.')).toBeInTheDocument()
+    expect(db.get().kayitlar).toHaveLength(0)
+  })
+
+  it('müdahale boşsa önce sorar; "Geri dön" kaydetmez (Karar 4B)', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await zorunlulariDoldur(user)
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('"Senin müdahalen" boş. Emin misin?')
+    await user.click(screen.getByRole('button', { name: 'Geri dön, yazayım' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(db.get().kayitlar).toHaveLength(0)
+  })
+
+  it('"Yine de kaydet" denirse kaydeder ve pasif devretme olarak işaretler', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await zorunlulariDoldur(user)
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    await user.click(screen.getByRole('button', { name: 'Yine de kaydet' }))
+    expect(await screen.findByText('Kayıt taslak olarak kaydedildi.')).toBeInTheDocument()
+    expect(screen.getByText('Bu kayıt pasif devretme olarak işaretlendi.')).toBeInTheDocument()
+    expect(db.get().kayitlar[0]).toMatchObject({
+      status: 'draft',
+      warnings: ['PASSIVE_DELEGATION'],
+    })
+  })
+
+  it('müdahale yazılmışsa sormadan taslak olarak kaydeder', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await zorunlulariDoldur(user)
+    await user.type(screen.getByLabelText('Senin müdahalen'), 'İki yanlış testi düzelttim')
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    expect(await screen.findByText('Kayıt taslak olarak kaydedildi.')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Bu kayıt pasif devretme olarak işaretlendi.'),
+    ).not.toBeInTheDocument()
+    expect(db.get().kayitlar[0]).toMatchObject({
+      status: 'draft',
+      warnings: [],
+      ownerId: DEMO_KULLANICI.id,
+      taskId: DEMO_GOREV.id,
+    })
   })
 
   it('üyesi olunmayan ya da olmayan görevde "bulunamadı" gösterir', async () => {

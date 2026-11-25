@@ -1,5 +1,12 @@
 import { http, HttpResponse, delay } from 'msw'
-import type { ApiError, ErrorCode, LoginRequest, RegisterRequest } from '../api/client'
+import type {
+  AiRecord,
+  AiRecordInput,
+  ApiError,
+  ErrorCode,
+  LoginRequest,
+  RegisterRequest,
+} from '../api/client'
 import { db, disaAc } from './db'
 
 // openapi.yaml'daki uçların sahte karşılıkları. Durum kodları ve hata kodları kontrata uyar;
@@ -96,12 +103,63 @@ export const handlers = [
     await delay()
     const k = oturumdakiKullanici()
     if (!k) return oturumYok()
-    const ekipIdleri = (db.get().ekipler[k.id] ?? []).map((e) => e.id)
-    const gorev = db.get().gorevler.find((g) => g.id === params.taskId)
-    // Üyesi olunmayan ekibin görevi de "bulunamadı" döner; varlığı sızdırılmaz (T6).
-    if (!gorev || !ekipIdleri.includes(gorev.teamId)) {
-      return hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')
-    }
-    return HttpResponse.json(gorev)
+    const gorev = erisilebilirGorev(k.id, String(params.taskId))
+    return gorev ? HttpResponse.json(gorev) : bulunamadi()
+  }),
+
+  http.post(`${API}/tasks/:taskId/ai-records`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const gorev = erisilebilirGorev(k.id, String(params.taskId))
+    if (!gorev) return bulunamadi()
+    if (!gorev.assigneeIds.includes(k.id)) return hata(403, 'FORBIDDEN', 'Göreve atanmamış')
+    if (gorev.noAiUsed) return hata(409, 'TASK_MARKED_NO_AI', 'Görev YZ kullanılmadı işaretli')
+    const g = (await request.json()) as AiRecordInput
+    const detay = yzKaydiHatalari(g)
+    if (detay.length) return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', detay)
+    const kayit = yeniKayit(g, gorev.id, k)
+    db.get().kayitlar.push(kayit)
+    db.kaydet()
+    return HttpResponse.json(kayit, { status: 201 })
   }),
 ]
+
+const bulunamadi = () => hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')
+
+/** Kullanıcının üyesi olduğu ekibin görevi; değilse undefined (404, varlık sızdırılmaz — T6). */
+function erisilebilirGorev(kullaniciId: string, gorevId: string) {
+  const ekipIdleri = (db.get().ekipler[kullaniciId] ?? []).map((e) => e.id)
+  return db.get().gorevler.find((g) => g.id === gorevId && ekipIdleri.includes(g.teamId))
+}
+
+function yzKaydiHatalari(g: AiRecordInput): NonNullable<ApiError['details']> {
+  const zorunlu = ['purpose', 'prompt', 'outputSummary'] as const
+  const d: NonNullable<ApiError['details']> = zorunlu
+    .filter((alan) => !g[alan]?.trim())
+    .map((field) => ({ field, message: 'Zorunlu alan' }))
+  if (g.tool === 'other' && !g.toolOther?.trim()) {
+    d.push({ field: 'toolOther', message: 'Zorunlu alan' })
+  }
+  return d
+}
+
+function yeniKayit(g: AiRecordInput, taskId: string, sahip: { id: string; name: string }) {
+  const simdi = new Date().toISOString()
+  const kayit: AiRecord = {
+    ...g,
+    id: crypto.randomUUID(),
+    taskId,
+    ownerId: sahip.id,
+    ownerName: sahip.name,
+    status: 'draft',
+    score: null,
+    reviewerId: null,
+    reviewComment: null,
+    // Müdahale boşsa kayda izin verilir ama pasif devretme uyarısı döner (UC-03).
+    warnings: g.humanIntervention?.trim() ? [] : ['PASSIVE_DELEGATION'],
+    createdAt: simdi,
+    updatedAt: simdi,
+  }
+  return kayit
+}
