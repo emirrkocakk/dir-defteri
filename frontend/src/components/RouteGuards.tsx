@@ -14,10 +14,12 @@ function Yukleniyor() {
 
 /** Oturum yoksa giriş sayfasına yönlendirir, girişten sonra geri döner. */
 export function RequireAuth() {
-  const { user } = useAuth()
+  const { user, oturumDoldu } = useAuth()
   const location = useLocation()
   if (user === undefined) return <Yukleniyor />
-  if (!user) return <Navigate to="/giris" replace state={{ from: location.pathname }} />
+  if (!user) {
+    return <Navigate to="/giris" replace state={{ from: location.pathname, oturumDoldu }} />
+  }
   return <Outlet />
 }
 

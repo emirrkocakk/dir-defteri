@@ -18,3 +18,23 @@ export const api = createClient<paths>({
   // fetch her çağrıda okunur; testlerde MSW'nin yakaladığı fetch kullanılsın.
   fetch: (istek) => globalThis.fetch(istek),
 })
+
+// Oturum süresi (1 saat, ADR-004) dolunca korumalı uçlar 401 döner. Bu durumda dinleyenlere
+// haber verilir; AuthProvider kullanıcıyı çıkarır ve giriş sayfasına yönlendirir.
+// Giriş/kayıt/me uçlarındaki 401 "oturum doldu" anlamına gelmez, onlar hariç.
+const OTURUM_UCLARI = ['/auth/login', '/auth/register', '/auth/me', '/auth/logout']
+const oturumDustuDinleyicileri = new Set<() => void>()
+
+export function oturumDusunce(dinleyici: () => void): () => void {
+  oturumDustuDinleyicileri.add(dinleyici)
+  return () => oturumDustuDinleyicileri.delete(dinleyici)
+}
+
+api.use({
+  onResponse({ request, response }) {
+    const yol = new URL(request.url).pathname
+    if (response.status === 401 && !OTURUM_UCLARI.some((u) => yol.endsWith(u))) {
+      oturumDustuDinleyicileri.forEach((d) => d())
+    }
+  },
+})

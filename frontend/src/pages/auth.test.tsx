@@ -1,9 +1,11 @@
 import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { DEMO_KULLANICI } from '../mocks/db'
+import { db, DEMO_KULLANICI } from '../mocks/db'
 import { server } from '../mocks/server'
 import { uygulamayiAc } from '../test/render'
+
+const OTURUM_YOK = { code: 'UNAUTHENTICATED', message: 'Oturum süresi doldu' }
 
 // UC-01 · FR-01 · NFR-08 · T2: giriş ve kayıt ekranları (mock API ile)
 
@@ -21,6 +23,22 @@ describe('Oturum yönlendirmesi', () => {
   it('oturum yokken ana sayfa giriş ekranına yönlendirir', async () => {
     uygulamayiAc('/')
     expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeInTheDocument()
+  })
+
+  it('kullanım sırasında oturum dolunca (401) giriş ekranına gönderir, girişten sonra geri döner', async () => {
+    db.get().oturum = DEMO_KULLANICI.id
+    server.use(
+      http.get('*/api/teams', () => HttpResponse.json(OTURUM_YOK, { status: 401 }), {
+        once: true,
+      }),
+    )
+    const { user } = uygulamayiAc('/')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Oturumunuz doldu. Kaldığınız yere dönmek için tekrar giriş yapın.',
+    )
+    db.get().oturum = null
+    await girisYap(user, DEMO_KULLANICI.email, DEMO_KULLANICI.parola)
+    expect(await screen.findByText('Kalite Kaşifleri')).toBeInTheDocument()
   })
 
   it('bilinmeyen adreste Türkçe 404 sayfası gösterir', async () => {
