@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run --passWithNoTests",
+    "test:coverage": "vitest run --coverage",
     "dev": "tsx watch src/index.ts",
     "build": "tsc"
   },
