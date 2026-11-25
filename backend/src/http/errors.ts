@@ -9,6 +9,7 @@ export type ErrorCode =
   | "EMAIL_TAKEN"
   | "FORBIDDEN"
   | "PHASE_NUMBER_TAKEN"
+  | "TASK_HAS_RECORDS"
   | "INTERNAL_ERROR";
 
 export interface FieldError {
