@@ -5,6 +5,7 @@ import { alanHatalari, hataMesaji } from '../api/errors'
 import { GorevBasligi } from '../components/GorevBasligi'
 import { Dugme, MetinAlani, Uyari } from '../components/ui'
 import { BANTLAR, VETO_MESAJI } from '../dir/bantlar'
+import { DURUMLAR, gonderilebilirMi } from '../dir/durumlar'
 import { BOYUTLAR, type BoyutBilgisi } from '../dir/seviyeler'
 
 // UC-04 · FR-07–FR-09: kaydın D, I, R puanlaması. Skor, bant ve veto SUNUCUDA hesaplanır (R-20);
@@ -62,13 +63,67 @@ function PuanSecici({
 }
 
 function KayitOzeti({ kayit }: { kayit: AiRecord }) {
+  const durum = DURUMLAR[kayit.status]
   return (
     <div className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4 text-sm">
-      <p className="font-semibold text-slate-900">Puanlanan kayıt</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold text-slate-900">Puanlanan kayıt</p>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${durum.rozet}`}>
+          {durum.ad}
+        </span>
+      </div>
       <p className="text-slate-600">{kayit.purpose}</p>
       {kayit.warnings.includes('PASSIVE_DELEGATION') && (
         <p className="text-amber-800">Bu kayıt pasif devretme olarak işaretlendi.</p>
       )}
+      {kayit.status === 'changes_requested' && kayit.reviewComment && (
+        <p className="text-red-800">Düzeltme isteği: {kayit.reviewComment}</p>
+      )}
+      {kayit.status === 'pending_review' && (
+        <p className="text-slate-600">Ekip arkadaşının incelemesini bekliyor.</p>
+      )}
+    </div>
+  )
+}
+
+/** UC-04 son adım: puanlanmış taslağı (ya da düzeltilmiş kaydı) onaya gönderir. */
+function OnayaGonder({
+  recordId,
+  onGonderildi,
+}: {
+  recordId: string
+  onGonderildi: (k: AiRecord) => void
+}) {
+  const [hata, setHata] = useState<string>()
+  const [gonderiliyor, setGonderiliyor] = useState(false)
+
+  async function gonder() {
+    setGonderiliyor(true)
+    setHata(undefined)
+    try {
+      const { data, error } = await api.POST('/ai-records/{recordId}/submit', {
+        params: { path: { recordId } },
+      })
+      if (data) onGonderildi(data)
+      else setHata(hataMesaji(error))
+    } catch (e) {
+      setHata(hataMesaji(e))
+    } finally {
+      setGonderiliyor(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4">
+      {hata && <Uyari>{hata}</Uyari>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-600">
+          Puandan eminsen kaydı onay için ekip arkadaşına gönder.
+        </p>
+        <Dugme type="button" onClick={() => void gonder()} yukleniyor={gonderiliyor}>
+          Onaya gönder
+        </Dugme>
+      </div>
     </div>
   )
 }
@@ -180,6 +235,7 @@ export function ScorePage() {
       <GorevBasligi gorev={gorev} />
       <KayitOzeti kayit={kayit} />
       <SonucKarti kayit={kayit} />
+      {gonderilebilirMi(kayit) && <OnayaGonder recordId={recordId} onGonderildi={setKayit} />}
       <form
         noValidate
         onSubmit={gonder}

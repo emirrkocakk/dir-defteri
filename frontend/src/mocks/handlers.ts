@@ -144,21 +144,46 @@ export const handlers = [
     const g = (await request.json()) as ScoreInput
     const detay = puanHatalari(g)
     if (detay.length) return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', detay)
-    const gorev = db.get().gorevler.find((t) => t.id === kayit.taskId)
-    const { score, uyari } = puanHesapla(g, {
-      yuksekRisk: !!gorev?.highRisk,
-      gizlilikUyarisiOnaylandi: kayit.warnings.includes('SECRET_PATTERN'),
-    })
-    kayit.score = score
-    kayit.warnings = [
-      ...kayit.warnings.filter((w) => !w.startsWith('VETO_')),
-      ...(uyari ? [uyari] : []),
-    ]
+    puanUygula(kayit, g)
+    db.kaydet()
+    return HttpResponse.json(kayit)
+  }),
+
+  http.post(`${API}/ai-records/:recordId/submit`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    if (!kayit) return bulunamadi()
+    if (kayit.ownerId !== k.id) return hata(403, 'FORBIDDEN', 'Yalnız kayıt sahibi gönderir')
+    if (!kayit.score) return hata(409, 'SCORE_REQUIRED', 'Önce puanlayın')
+    if (kayit.status !== 'draft' && kayit.status !== 'changes_requested') {
+      return hata(409, 'INVALID_STATUS', 'Bu durumda gönderilemez')
+    }
+    kayit.status = 'pending_review'
     kayit.updatedAt = new Date().toISOString()
     db.kaydet()
     return HttpResponse.json(kayit)
   }),
 ]
+
+function puanUygula(kayit: AiRecord, g: ScoreInput) {
+  const gorev = db.get().gorevler.find((t) => t.id === kayit.taskId)
+  const { score, uyari } = puanHesapla(g, {
+    yuksekRisk: !!gorev?.highRisk,
+    gizlilikUyarisiOnaylandi: kayit.warnings.includes('SECRET_PATTERN'),
+  })
+  const uyarilar = kayit.warnings.filter((w) => !w.startsWith('VETO_') && w !== 'APPROVAL_RESET')
+  if (uyari) uyarilar.push(uyari)
+  // Onaylı kaydın puanı değişirse onay düşer (FR-15, R-14).
+  if (kayit.status === 'approved') {
+    kayit.status = 'pending_review'
+    uyarilar.push('APPROVAL_RESET')
+  }
+  kayit.score = score
+  kayit.warnings = uyarilar
+  kayit.updatedAt = new Date().toISOString()
+}
 
 function puanHatalari(g: ScoreInput): NonNullable<ApiError['details']> {
   const d: NonNullable<ApiError['details']> = []

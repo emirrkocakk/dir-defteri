@@ -113,6 +113,45 @@ describe('Puanlama sayfası', () => {
     expect(db.get().kayitlar[0].score).toMatchObject({ dirPercent: 0, vetoed: true })
   })
 
+  it('puanlanmamış kayıtta "Onaya gönder" görünmez', async () => {
+    const k = kayitEkle()
+    uygulamayiAc(`/kayitlar/${k.id}/puanla`)
+    expect(await screen.findByText('Taslak')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Onaya gönder' })).not.toBeInTheDocument()
+  })
+
+  it('puanlanınca onaya gönderilebilir; durum "Onay bekliyor" olur', async () => {
+    const k = kayitEkle()
+    const { user } = uygulamayiAc(`/kayitlar/${k.id}/puanla`)
+    await puanla(user, 4, 4, 4)
+    await user.click(await screen.findByRole('button', { name: 'Onaya gönder' }))
+    expect(await screen.findByText('Onay bekliyor')).toBeInTheDocument()
+    expect(screen.getByText('Ekip arkadaşının incelemesini bekliyor.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Onaya gönder' })).not.toBeInTheDocument()
+    expect(db.get().kayitlar[0].status).toBe('pending_review')
+  })
+
+  it('düzeltme istenen kayıtta açıklamayı gösterir ve yeniden gönderilebilir', async () => {
+    const k = kayitEkle({
+      status: 'changes_requested',
+      reviewComment: 'Doğrulama kanıtı eksik',
+      score: {
+        d: 4,
+        i: 4,
+        r: 4,
+        dReason: 'x',
+        iReason: 'x',
+        rReason: 'x',
+        dirPercent: 51,
+        band: '36-60',
+        vetoed: false,
+      },
+    })
+    uygulamayiAc(`/kayitlar/${k.id}/puanla`)
+    expect(await screen.findByText('Düzeltme isteği: Doğrulama kanıtı eksik')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Onaya gönder' })).toBeInTheDocument()
+  })
+
   it('başka ekibin kaydında "bulunamadı" gösterir (TC-16)', async () => {
     const k = kayitEkle({ taskId: '00000000-0000-4000-8000-000000000099' })
     uygulamayiAc(`/kayitlar/${k.id}/puanla`)
