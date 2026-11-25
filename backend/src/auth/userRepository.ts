@@ -1,4 +1,5 @@
 import type { Db } from "../../prisma/db.js";
+import { isUniqueViolation } from "../db/postgresErrors.js";
 
 /** Veritabanındaki kullanıcı; parola özeti yalnız bu katmanda ve auth servisinde dolaşır. */
 export interface UserRecord {
@@ -29,24 +30,6 @@ export interface UserRepository {
   findById(id: string): Promise<UserRecord | null>;
   /** E-posta kullanımdaysa EmailTakenError fırlatır. */
   create(user: NewUser): Promise<UserRecord>;
-}
-
-const UNIQUE_VIOLATION = "23505";
-
-/** Prisma, sürücü hatasını sarabilir; SQLSTATE'i hata zincirinde arar. */
-function isUniqueViolation(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && current; depth++) {
-    const e = current as {
-      sqlState?: unknown;
-      code?: unknown;
-      cause?: unknown;
-    };
-    if (e.sqlState === UNIQUE_VIOLATION || e.code === UNIQUE_VIOLATION)
-      return true;
-    current = e.cause;
-  }
-  return false;
 }
 
 const USER_FIELDS = [

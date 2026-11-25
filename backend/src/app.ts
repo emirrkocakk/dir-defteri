@@ -8,10 +8,13 @@ import { SESSION_COOKIE, verifySession } from "./auth/session.js";
 import type { UserRepository } from "./auth/userRepository.js";
 import type { AppConfig } from "./config.js";
 import { errorHandler, sendError } from "./http/errors.js";
+import { createTeamRouter } from "./teams/teamRouter.js";
+import type { TeamService } from "./teams/teamService.js";
 
 export interface AppDependencies {
   config: AppConfig;
   users: UserRepository;
+  teams: TeamService;
   /** Yanıtları da kontrata karşı doğrula (testlerde açık; sapma 500 olarak yakalanır). */
   validateResponses?: boolean;
 }
@@ -34,6 +37,7 @@ function openApiPath(): string {
 export function createApp({
   config,
   users,
+  teams,
   validateResponses = false,
 }: AppDependencies) {
   const app = express();
@@ -70,6 +74,7 @@ export function createApp({
   );
 
   app.use("/api/auth", createAuthRouter({ users, ...config }));
+  app.use("/api", createTeamRouter(teams));
 
   app.use("/api", (_req, res) =>
     sendError(res, 404, "NOT_FOUND", "Kaynak bulunamadı.")

@@ -1,6 +1,6 @@
 # ADR-003: Ekip izolasyonu
 
-- **Durum:** Öneri
+- **Durum:** Kabul
 - **Tarih:** 2026-11-24
 - **Bağlam:** NFR-01, T6, TC-16
 
