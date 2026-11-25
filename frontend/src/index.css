@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-marka-50: #eef5fb;
+  --color-marka-100: #d6e7f4;
+  --color-marka-600: #1f5f8b;
+  --color-marka-700: #184c70;
+  --color-marka-800: #123a56;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
