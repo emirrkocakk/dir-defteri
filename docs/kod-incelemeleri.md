@@ -41,7 +41,8 @@ hedef dalı, başlığı) "kontrol edilmedi" diye işaretlendi.
 | #20 | Olumlu: T2 sağlanıyor (JWT httpOnly çerezde, `localStorage` yok); tipler `openapi.yaml`'dan üretiliyor; `errors.ts`'deki `Record<ErrorCode, …>` kontrat kayarsa derlemeyi kırıyor; ESLint karmaşıklık ≤ 10 | — | Okunabilirlik, test | — | İyi örnek, bulgu değil |
 | #20 | #22 birleşince `npm run api:types` yeniden çalıştırılmalı; `schema.d.ts`'de `band` ve `VETO_PRIVACY` yok | Kontrat | API değiştiyse önce `openapi.yaml` güncellendi | `e3e2ef4`, ama #20'nin dalında değil, `feature/UC-03-demo-ekranlari` dalında | Kısmen: #20'nin dalında tipler hâlâ eski |
 | #20 | `frontend/` klasörü #24'teki ayrı `frontend/` ile çakışıyor | Koordinasyon | — | Yok | Açık (bkz. #24) |
-| #21 | Bulgu yok: dört ADR'de seçenekler, gerekçe ve karar var; R-20 ve `openapi.yaml` ile tutarlı | — | — | — | Onaylandı |
+| #21 | İçerik: dört ADR'de seçenekler, gerekçe ve karar var; R-20 ve `openapi.yaml` ile tutarlı | — | — | — | Onaylandı |
+| #21 | Gerekli güvenlik inceleyicisi (Emir Alagöz) incelemeye katılmadı. ADR-003 ekip izolasyonu, ADR-004 oturum/kimlik doğrulama kararı içeriyor; birleşmeden önce yalnız @emirrkocakk inceledi | Süreç | Gerekli inceleyiciler *Reviewers*'a eklendi | Yok (birleşmiş PR) | Açık, ders olarak kayıtlı |
 | #22 | Bulgu yok: TC-24 sınırları elle doğrulandı ((1,3,4)=9, (1,3,5)=12, (2,4,5)=32, (3,3,5)=36, (3,5,5)=60, (4,4,5)=64); TC-12'nin tam sayı beklentisi doğru; kontrat tutarlı | — | — | — | Onaylandı |
 | #22 | K3, `openapi.yaml` için Abdurrahman **ve** Onur onayını istiyordu; birleşmeden önce yalnız Onur onayladı | Süreç | Gerekli inceleyiciler *Reviewers*'a eklendi | Yok (birleşmiş PR) | Açık, ders olarak kayıtlı |
 | #24 | Kod push edilmemişti; dal `develop` ile aynıydı | Süreç | — | `807a677` (iskelet), `3581805` (`/health` giriş dosyası) | Düzeltildi |
@@ -77,7 +78,8 @@ iletilecek):
 | Demo için seçilmiş bulgu | 3–4 | **4** (aşağıda) |
 
 Açık kalan önemli bulgular: #26 çerez adı, `Secure` ve hız sınırı anahtarı; #25 tetikleyicide
-`develop`; #20 ↔ #24 çift `frontend/`.
+`develop`; #20 ↔ #24 çift `frontend/`. Ders olarak kayıtlı: #1, #21, #22 gerekli onaylar
+alınmadan birleşti.
 
 ## Demo için seçilen bulgular
 
@@ -90,9 +92,11 @@ Açık kalan önemli bulgular: #26 çerez adı, `Secure` ve hız sınırı anaht
    edilmiş ve doğru dala açılmış kodla başlar.
 3. **#20 ↔ #24 çift `frontend/` (koordinasyon).** İki PR aynı klasörü ayrı ayrı kuruyor; ADR-001
    bağımsız paketler diyor ama hangi frontend'in kalacağı konuşulmadı. Henüz düzeltme yok.
-4. **#1 kontrat değişikliği K3'ün iki onayı olmadan birleşti (süreç).** Repo ücretsiz planda olduğu
-   için dal koruması ve CODEOWNERS uygulanmıyor; kural yalnız disipline kalıyor. Aynı durum #22'de
-   tekrarladı (yalnız Onur onayladı). İyileştirme önerisi: GitHub Pro ile dal korumasını açmak.
+4. **K3'ün istediği onaylar alınmadan birleştirme: #1, #21, #22 (süreç).** #1 kontrat değişikliği
+   hiç yazılı inceleme almadan, #22 yalnız Onur'un onayıyla (Abdurrahman'ınki olmadan), #21 ekip
+   izolasyonu ve oturum ADR'leri güvenlik inceleyicisi Emir Alagöz olmadan birleşti. Repo ücretsiz
+   planda olduğu için dal koruması ve CODEOWNERS uygulanmıyor; kural yalnız disipline kalıyor.
+   İyileştirme önerisi: GitHub Pro ile dal korumasını ve CODEOWNERS'ı açmak.
 
 ## Önceki anlık görüntü (25 Kasım 2026, 19:05)
 
