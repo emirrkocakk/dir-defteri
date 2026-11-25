@@ -35,6 +35,8 @@ Eşikler ilk sprintte "uyarı", ikinci sprintten itibaren "engelleyici".
 | Performans | NFR-03 | k6 (50 VU, 5 dk) | Faz 4 |
 | Güvenlik | `docs/guvenlik.md` | SonarCloud, npm audit, gitleaks, OWASP ZAP baseline | Statik her PR, dinamik Faz 4 |
 
+DIR modülünün dal kapsamı eşiğini yerelde doğrulamak için: `npm --prefix backend run test:coverage`.
+
 Test verisi: her çalıştırma temiz şema + sabit tohum (3 ekip, 8 kullanıcı, 20 kayıt). Gerçek kişisel veri kullanılmaz.
 Hata önemi: Kritik (veri kaybı, güvenlik açığı, yanlış DIR puanı) 48 saatte; Yüksek aynı sprintte düzeltilir; her düzeltme regresyon testiyle gelir.
 

@@ -5,13 +5,20 @@ import {
   type DirScoreInput,
 } from "./dir.js";
 
-function calculate(d: unknown, i: unknown, r: unknown, highRisk = false) {
+function calculate(
+  d: unknown,
+  i: unknown,
+  r: unknown,
+  highRisk = false,
+  privacyVeto = false
+) {
   return calculateDirScore({
     d,
     i,
     r,
     highRisk,
     noAiUsed: false,
+    privacyVeto,
   });
 }
 
@@ -45,6 +52,7 @@ describe("calculateDirScore", () => {
         r: undefined,
         highRisk: true,
         noAiUsed: true,
+        privacyVeto: true,
       })
     ).toEqual({ applicable: false });
   });
@@ -71,6 +79,7 @@ describe("calculateDirScore", () => {
         r: 1,
         highRisk: false,
         noAiUsed: false,
+        privacyVeto: false,
       };
       input[field] = value;
 
@@ -117,6 +126,29 @@ describe("calculateDirScore", () => {
       band: "61-100",
       vetoed: false,
       warnings: [],
+    });
+  });
+
+  it("R-20: privacy veto stores D=1 and returns its warning", () => {
+    expect(calculate(4, 5, 5, false, true)).toEqual({
+      applicable: true,
+      d: 1,
+      i: 5,
+      r: 5,
+      dirPercent: 0,
+      band: "0-10",
+      vetoed: true,
+      warnings: ["VETO_PRIVACY"],
+    });
+  });
+
+  it("returns both warning codes when both vetoes apply", () => {
+    expect(calculate(4, 5, 3, true, true)).toMatchObject({
+      d: 1,
+      dirPercent: 0,
+      band: "0-10",
+      vetoed: true,
+      warnings: ["VETO_LOW_REVIEW", "VETO_PRIVACY"],
     });
   });
 
