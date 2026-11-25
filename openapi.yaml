@@ -800,7 +800,9 @@ components:
         band:
           type: string
           enum: ['0-10', '11-35', '36-60', '61-100']
-          description: dirPercent'in DIR V2 bandı (FR-08, R-20); veto ise '0-10'
+          description: >
+            dirPercent'in DIR V2 bandı (FR-08, R-20); veto ise '0-10'. Arayüz etiketi: 0-10 Bant 1 Pasif
+            devretme, 11-35 Bant 2, 36-60 Bant 3 Etkin ve dengeli, 61-100 Bant 4 Üst düzey sorumluluk
         vetoed: { type: boolean, description: Yüksek risk vetosu (R < 4) veya gizlilik vetosu (FR-16) }
     AiRecord:
       type: object
