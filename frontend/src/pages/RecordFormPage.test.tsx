@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, DEMO_GOREV, DEMO_KULLANICI } from '../mocks/db'
 import { uygulamayiAc } from '../test/render'
 
+/** Sahte veride ekip arkadaşının hazır kaydı da var; testler yalnız demo kullanıcının kayıtlarına bakar. */
+const benimKayitlarim = () => db.get().kayitlar.filter((r) => r.ownerId === DEMO_KULLANICI.id)
+
 // UC-03 · FR-05: YZ kaydı formu — alanlar, doğrulama, pasif devretme sorusu, kaydetme
 const ADRES = `/gorevler/${DEMO_GOREV.id}/kayit/yeni`
 
@@ -50,7 +53,7 @@ describe('YZ kaydı formu', () => {
     expect(screen.getByText('Amacı yazın.')).toBeInTheDocument()
     expect(screen.getByText("YZ'ye ne istediğinizi yazın.")).toBeInTheDocument()
     expect(screen.getByText("YZ'nin ne ürettiğini kısaca yazın.")).toBeInTheDocument()
-    expect(db.get().kayitlar).toHaveLength(0)
+    expect(benimKayitlarim()).toHaveLength(0)
   })
 
   it('"Diğer" seçilip araç adı boş bırakılırsa kaydetmez', async () => {
@@ -60,7 +63,7 @@ describe('YZ kaydı formu', () => {
     await user.type(screen.getByLabelText('Senin müdahalen'), 'Düzelttim')
     await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
     expect(screen.getByText('Aracın adını yazın.')).toBeInTheDocument()
-    expect(db.get().kayitlar).toHaveLength(0)
+    expect(benimKayitlarim()).toHaveLength(0)
   })
 
   it('müdahale boşsa önce sorar; "Geri dön" kaydetmez (Karar 4B)', async () => {
@@ -70,7 +73,7 @@ describe('YZ kaydı formu', () => {
     expect(screen.getByRole('alertdialog')).toHaveTextContent('"Senin müdahalen" boş. Emin misin?')
     await user.click(screen.getByRole('button', { name: 'Geri dön, yazayım' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(db.get().kayitlar).toHaveLength(0)
+    expect(benimKayitlarim()).toHaveLength(0)
   })
 
   it('"Yine de kaydet" denirse kaydeder, pasif devretme işaretiyle puanlamaya geçer', async () => {
@@ -80,7 +83,7 @@ describe('YZ kaydı formu', () => {
     await user.click(screen.getByRole('button', { name: 'Yine de kaydet' }))
     expect(await screen.findByRole('heading', { name: 'DIR puanla' })).toBeInTheDocument()
     expect(screen.getByText('Bu kayıt pasif devretme olarak işaretlendi.')).toBeInTheDocument()
-    expect(db.get().kayitlar[0]).toMatchObject({
+    expect(benimKayitlarim()[0]).toMatchObject({
       status: 'draft',
       warnings: ['PASSIVE_DELEGATION'],
     })
@@ -95,7 +98,7 @@ describe('YZ kaydı formu', () => {
     expect(
       screen.queryByText('Bu kayıt pasif devretme olarak işaretlendi.'),
     ).not.toBeInTheDocument()
-    expect(db.get().kayitlar[0]).toMatchObject({
+    expect(benimKayitlarim()[0]).toMatchObject({
       status: 'draft',
       warnings: [],
       ownerId: DEMO_KULLANICI.id,

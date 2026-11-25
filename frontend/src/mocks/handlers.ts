@@ -6,6 +6,7 @@ import type {
   ErrorCode,
   LoginRequest,
   RegisterRequest,
+  ReviewInput,
   ScoreInput,
 } from '../api/client'
 import { db, disaAc } from './db'
@@ -165,7 +166,62 @@ export const handlers = [
     db.kaydet()
     return HttpResponse.json(kayit)
   }),
+
+  http.get(`${API}/teams/:teamId/review-queue`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const uyelik = (db.get().ekipler[k.id] ?? []).find((e) => e.id === params.teamId)
+    if (!uyelik) return bulunamadi()
+    // Değerlendirici inceleyemez → boş liste; kişinin kendi kayıtları kuyrukta yer almaz (UC-05).
+    if (uyelik.myRole === 'evaluator') return HttpResponse.json([])
+    const gorevIdleri = db
+      .get()
+      .gorevler.filter((g) => g.teamId === params.teamId)
+      .map((g) => g.id)
+    const kuyruk = db
+      .get()
+      .kayitlar.filter(
+        (r) =>
+          r.status === 'pending_review' && r.ownerId !== k.id && gorevIdleri.includes(r.taskId),
+      )
+    return HttpResponse.json(kuyruk)
+  }),
+
+  http.post(`${API}/ai-records/:recordId/review`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    if (!kayit) return bulunamadi()
+    const g = (await request.json()) as ReviewInput
+    const red = incelemeEngeli(k.id, kayit, g)
+    if (red) return red
+    kayit.status = g.decision === 'approve' ? 'approved' : 'changes_requested'
+    kayit.reviewerId = k.id
+    kayit.reviewComment = g.decision === 'approve' ? null : (g.comment ?? null)
+    kayit.updatedAt = new Date().toISOString()
+    db.kaydet()
+    return HttpResponse.json(kayit)
+  }),
 ]
+
+/** İncelemeye engel durum varsa kontrattaki hata yanıtı (TC-13: kendi kaydı → 403). */
+function incelemeEngeli(kullaniciId: string, kayit: AiRecord, g: ReviewInput) {
+  const gorev = db.get().gorevler.find((t) => t.id === kayit.taskId)
+  const rol = (db.get().ekipler[kullaniciId] ?? []).find((e) => e.id === gorev?.teamId)?.myRole
+  if (kayit.ownerId === kullaniciId) {
+    return hata(403, 'SELF_REVIEW_FORBIDDEN', 'Kendi kaydınızı onaylayamazsınız')
+  }
+  if (rol === 'evaluator') return hata(403, 'FORBIDDEN', 'Değerlendirici inceleyemez')
+  if (kayit.status !== 'pending_review') return hata(409, 'INVALID_STATUS', 'Onay beklemiyor')
+  if (g.decision === 'request_changes' && !g.comment?.trim()) {
+    return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', [
+      { field: 'comment', message: 'Düzeltme isterken açıklama zorunlu' },
+    ])
+  }
+  return undefined
+}
 
 function puanUygula(kayit: AiRecord, g: ScoreInput) {
   const gorev = db.get().gorevler.find((t) => t.id === kayit.taskId)

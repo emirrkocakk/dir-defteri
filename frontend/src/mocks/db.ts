@@ -43,9 +43,61 @@ export const DEMO_GOREV = {
   warnings: [],
 } satisfies Task
 
+/** Aynı ekipte ikinci (uydurma) üye; onay kuyruğunda kaydı görünsün diye. */
+export const EKIP_ARKADASI = {
+  id: '0b6f1c2e-6a0e-4d5e-9c11-2f3b4a5d6e02',
+  name: 'Ece Kaya',
+  email: 'ece.kaya@ornek.edu.tr',
+  parola: 'Parola123',
+} satisfies MockKullanici
+
+const ARKADAS_GOREVI = {
+  id: '3f6a8c1d-2b4e-4f70-9a1b-5c6d7e8f9002',
+  teamId: KALITE_EKIBI,
+  phaseId: DEMO_GOREV.phaseId,
+  title: 'Kayıt formu tasarımı',
+  highRisk: false,
+  noAiUsed: false,
+  assigneeIds: [EKIP_ARKADASI.id],
+  warnings: [],
+} satisfies Task
+
+/** Ece'nin onaya gönderdiği kayıt; demo kullanıcısının onay kuyruğunda görünür. */
+export const BEKLEYEN_KAYIT = {
+  id: '5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01',
+  taskId: ARKADAS_GOREVI.id,
+  ownerId: EKIP_ARKADASI.id,
+  ownerName: EKIP_ARKADASI.name,
+  status: 'pending_review',
+  tool: 'chatgpt',
+  purpose: 'Kayıt formunun alan sırasını ve hata mesajlarını tasarlamak',
+  prompt: 'Öğrenci kayıt formu için erişilebilir bir alan düzeni ve hata metinleri öner',
+  outputSummary: '6 alanlı form ve 8 hata mesajı önerdi',
+  humanIntervention: 'Öğrenci numarasını isteğe bağlı yaptım, iki mesajı sadeleştirdim',
+  verificationEvidence: 'Formu iki arkadaşa doldurttum, ekran okuyucuyla denedim',
+  score: {
+    d: 4,
+    i: 4,
+    r: 4,
+    dReason: 'Hedef kitle ve kısıtları verdim',
+    iReason: 'İki tur düzeltme yaptım',
+    rReason: 'Kullanıcı testi ve ekran okuyucu denemesi',
+    dirPercent: 51,
+    band: '36-60',
+    vetoed: false,
+  },
+  reviewerId: null,
+  reviewComment: null,
+  warnings: [],
+  createdAt: '2026-11-25T09:00:00Z',
+  updatedAt: '2026-11-25T09:30:00Z',
+} satisfies AiRecord
+
+const kopya = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+
 function baslangic(): MockDurum {
   return {
-    kullanicilar: [{ ...DEMO_KULLANICI }],
+    kullanicilar: [{ ...DEMO_KULLANICI }, { ...EKIP_ARKADASI }],
     ekipler: {
       [DEMO_KULLANICI.id]: [
         {
@@ -63,9 +115,18 @@ function baslangic(): MockDurum {
           myRole: 'member',
         },
       ],
+      [EKIP_ARKADASI.id]: [
+        {
+          id: KALITE_EKIBI,
+          name: 'Kalite Kaşifleri',
+          course: 'Yazılım Kalite Standartları',
+          term: '2026 Güz',
+          myRole: 'member',
+        },
+      ],
     },
-    gorevler: [{ ...DEMO_GOREV, assigneeIds: [...DEMO_GOREV.assigneeIds] }],
-    kayitlar: [],
+    gorevler: [kopya(DEMO_GOREV), kopya(ARKADAS_GOREVI)],
+    kayitlar: [kopya(BEKLEYEN_KAYIT)],
     oturum: null,
     hataliDenemeler: {},
   }
@@ -74,7 +135,7 @@ function baslangic(): MockDurum {
 // Tarayıcıdaki mock modunda sayfa yenilense de sahte oturum kaybolmasın diye durum
 // sessionStorage'da tutulur. Bu yalnız MSW'nin kendi sahte veritabanıdır; uygulama kodu
 // hiçbir oturum bilgisini tarayıcı depolamasına yazmaz.
-const ANAHTAR = 'dir-defteri-mock-db-v3'
+const ANAHTAR = 'dir-defteri-mock-db-v4'
 const kalici = import.meta.env.MODE === 'mock' && typeof sessionStorage !== 'undefined'
 
 function yukle(): MockDurum {

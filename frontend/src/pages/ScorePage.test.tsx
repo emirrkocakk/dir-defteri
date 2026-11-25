@@ -4,6 +4,9 @@ import type { AiRecord } from '../api/client'
 import { db, DEMO_GOREV, DEMO_KULLANICI } from '../mocks/db'
 import { uygulamayiAc } from '../test/render'
 
+/** Sahte veride ekip arkadaşının hazır kaydı da var; testler yalnız demo kullanıcının kayıtlarına bakar. */
+const benimKayitlarim = () => db.get().kayitlar.filter((r) => r.ownerId === DEMO_KULLANICI.id)
+
 // UC-04 · FR-07–FR-09: puanlama sayfası — seçim, gerekçe, kaydetme, skor, bant ve veto
 
 function kayitEkle(ozellik: Partial<AiRecord> = {}): AiRecord {
@@ -88,7 +91,7 @@ describe('Puanlama sayfası', () => {
     await user.click(await screen.findByRole('button', { name: 'Puanı kaydet' }))
     expect(screen.getAllByText('Bir puan seç.')).toHaveLength(3)
     expect(screen.getAllByText('Gerekçe yaz.')).toHaveLength(3)
-    expect(db.get().kayitlar[0].score).toBeNull()
+    expect(benimKayitlarim()[0].score).toBeNull()
   })
 
   it('4, 4, 4 kaydedilince skor 51 ve Bant 3 gösterir', async () => {
@@ -110,7 +113,7 @@ describe('Puanlama sayfası', () => {
     expect(within(kart).getByRole('alert')).toHaveTextContent(
       'Veto: yüksek riskli görevde gözden geçirme (R) en az 4 olmalı. Skor 0 sayıldı.',
     )
-    expect(db.get().kayitlar[0].score).toMatchObject({ dirPercent: 0, vetoed: true })
+    expect(benimKayitlarim()[0].score).toMatchObject({ dirPercent: 0, vetoed: true })
   })
 
   it('puanlanmamış kayıtta "Onaya gönder" görünmez', async () => {
@@ -128,7 +131,7 @@ describe('Puanlama sayfası', () => {
     expect(await screen.findByText('Onay bekliyor')).toBeInTheDocument()
     expect(screen.getByText('Ekip arkadaşının incelemesini bekliyor.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Onaya gönder' })).not.toBeInTheDocument()
-    expect(db.get().kayitlar[0].status).toBe('pending_review')
+    expect(benimKayitlarim()[0].status).toBe('pending_review')
   })
 
   it('düzeltme istenen kayıtta açıklamayı gösterir ve yeniden gönderilebilir', async () => {

@@ -6,6 +6,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RecordFormPage } from './pages/RecordFormPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ReviewQueuePage } from './pages/ReviewQueuePage'
 import { ScorePage } from './pages/ScorePage'
 
 export function App() {
@@ -20,6 +21,7 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route path="/gorevler/:taskId/kayit/yeni" element={<RecordFormPage />} />
           <Route path="/kayitlar/:recordId/puanla" element={<ScorePage />} />
+          <Route path="/ekipler/:teamId/onay" element={<ReviewQueuePage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

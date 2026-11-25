@@ -3,19 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, type AiRecordInput, type AiTool, type Task } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
 import { GorevBasligi } from '../components/GorevBasligi'
+import { ARACLAR } from '../dir/araclar'
 import { Alan, Dugme, MetinAlani, Secim, Uyari } from '../components/ui'
 import { hataVarMi, type Hatalar } from '../validation/auth'
 import { kayitFormuDogrula, pasifDevretmeMi } from '../validation/record'
 
 // UC-03 · FR-05: görev için YZ kaydı formu. Alanlar ve sınırlar openapi.yaml → AiRecordInput.
-const ARACLAR: ReadonlyArray<{ deger: AiTool; ad: string }> = [
-  { deger: 'claude', ad: 'Claude' },
-  { deger: 'chatgpt', ad: 'ChatGPT' },
-  { deger: 'copilot', ad: 'GitHub Copilot' },
-  { deger: 'gemini', ad: 'Gemini' },
-  { deger: 'other', ad: 'Diğer' },
-]
-
 const BOS: AiRecordInput = {
   tool: 'claude',
   purpose: '',

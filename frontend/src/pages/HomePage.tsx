@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { api, type TeamSummary } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
@@ -21,6 +22,15 @@ function EkipKarti({ ekip }: { ekip: TeamSummary }) {
         </span>
       </div>
       {alt && <p className="mt-1 text-sm text-slate-600">{alt}</p>}
+      {/* Değerlendirici kayıt inceleyemez (UC-05), ona kuyruk bağlantısı gösterilmez. */}
+      {ekip.myRole !== 'evaluator' && (
+        <Link
+          to={`/ekipler/${ekip.id}/onay`}
+          className="mt-3 inline-block text-sm font-semibold text-marka-600 hover:underline"
+        >
+          Onay kuyruğu →
+        </Link>
+      )}
     </li>
   )
 }

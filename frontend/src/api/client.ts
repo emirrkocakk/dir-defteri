@@ -13,6 +13,7 @@ export type AiTool = components['schemas']['AiTool']
 export type AiRecordInput = components['schemas']['AiRecordInput']
 export type AiRecord = components['schemas']['AiRecord']
 export type ScoreInput = components['schemas']['ScoreInput']
+export type ReviewInput = components['schemas']['ReviewInput']
 
 // Oturum httpOnly `session` çerezinde (T2). Tarayıcı çerezi kendisi gönderir;
 // JWT JavaScript'e hiç gelmez, localStorage'a yazılmaz.
