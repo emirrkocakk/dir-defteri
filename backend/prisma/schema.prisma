@@ -1,0 +1,215 @@
+// use prisma-8
+enum Role {
+  @@type("pg/text@1")
+
+  lead = "lead"
+  member = "member"
+  evaluator = "evaluator"
+}
+
+enum InviteRole {
+  @@type("pg/text@1")
+
+  member = "member"
+  evaluator = "evaluator"
+}
+
+enum AiTool {
+  @@type("pg/text@1")
+
+  claude = "claude"
+  chatgpt = "chatgpt"
+  copilot = "copilot"
+  gemini = "gemini"
+  other = "other"
+}
+
+enum RecordStatus {
+  @@type("pg/text@1")
+
+  draft = "draft"
+  pending_review = "pending_review"
+  approved = "approved"
+  changes_requested = "changes_requested"
+}
+
+enum AuditAction {
+  @@type("pg/text@1")
+
+  created = "created"
+  updated = "updated"
+  scored = "scored"
+  submitted = "submitted"
+  approved = "approved"
+  changes_requested = "changes_requested"
+  approval_reset = "approval_reset"
+}
+
+model User {
+  id           Uuid               @id @onCreate(uuid(7))
+  name         String
+  email        String             @unique
+  studentNo    String?
+  passwordHash String
+  createdAt    temporal.CreatedAt
+  memberships  Membership[]
+
+  @@index([createdAt])
+}
+
+model Team {
+  id          Uuid               @id @onCreate(uuid(7))
+  name        String
+  course      String
+  term        String
+  minMembers  Int                @default(5)
+  maxMembers  Int                @default(7)
+  createdAt   temporal.CreatedAt
+  memberships Membership[]
+  phases      Phase[]
+  tasks       Task[]
+  records     AiRecord[]
+  invites     Invite[]
+}
+
+model Membership {
+  teamId          Uuid
+  userId          Uuid
+  role            Role
+  createdAt       temporal.CreatedAt
+  team            Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedTasks   TaskAssignee[]
+  recordsOwned    AiRecord[]         @relation("RecordOwner")
+  recordsReviewed AiRecord[]         @relation("RecordReviewer")
+  auditEvents     AuditLog[]
+  createdInvites  Invite[]
+
+  @@id([teamId, userId])
+}
+
+model Phase {
+  id        Uuid               @id @onCreate(uuid(7))
+  teamId    Uuid
+  number    Int
+  name      String
+  startDate Date
+  endDate   Date
+  createdAt temporal.CreatedAt
+  team      Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+
+  @@unique([id, teamId])
+  @@unique([teamId, number])
+}
+
+model Task {
+  id          Uuid               @id @onCreate(uuid(7))
+  teamId      Uuid
+  phaseId     Uuid
+  title       String
+  description String?
+  dueDate     Date?
+  highRisk    Boolean            @default(false)
+  noAiUsed    Boolean            @default(false)
+  createdAt   temporal.CreatedAt
+  updatedAt   temporal.UpdatedAt
+  team        Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  phase       Phase              @relation(fields: [phaseId, teamId], references: [id, teamId], onDelete: Cascade)
+  assignees   TaskAssignee[]
+  records     AiRecord[]
+
+  @@unique([id, teamId])
+  @@index([teamId, phaseId])
+}
+
+model TaskAssignee {
+  taskId     Uuid
+  teamId     Uuid
+  userId     Uuid
+  assignedAt temporal.CreatedAt
+  task       Task               @relation(fields: [taskId, teamId], references: [id, teamId], onDelete: Cascade)
+  membership Membership         @relation(fields: [teamId, userId], references: [teamId, userId], onDelete: Cascade)
+
+  @@id([taskId, userId])
+}
+
+model AiRecord {
+  id                   Uuid               @id @onCreate(uuid(7))
+  taskId               Uuid
+  teamId               Uuid
+  ownerId              Uuid
+  reviewerId           Uuid?
+  tool                 AiTool
+  toolOther            String?
+  purpose              String
+  prompt               String
+  outputSummary        String
+  humanIntervention    String
+  verificationEvidence String
+  status               RecordStatus       @default(draft)
+  privacyVeto          Boolean            @default(false)
+  warnings             String[]           @default([])
+  reviewComment        String?
+  createdAt            temporal.CreatedAt
+  updatedAt            temporal.UpdatedAt
+  team                 Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  task                 Task               @relation(fields: [taskId, teamId], references: [id, teamId], onDelete: Cascade)
+  owner                Membership         @relation("RecordOwner", fields: [teamId, ownerId], references: [teamId, userId], onDelete: Restrict)
+  reviewer             Membership?        @relation("RecordReviewer", fields: [teamId, reviewerId], references: [teamId, userId], onDelete: Restrict)
+  score                Score?
+  history              AuditLog[]
+
+  @@unique([id, teamId])
+  @@index([teamId, createdAt])
+  @@index([taskId, createdAt])
+}
+
+model Score {
+  id         Uuid               @id @onCreate(uuid(7))
+  recordId   Uuid               @unique
+  teamId     Uuid
+  d          Int
+  i          Int
+  r          Int
+  dReason    String
+  iReason    String
+  rReason    String
+  dirPercent Int
+  vetoed     Boolean            @default(false)
+  createdAt  temporal.CreatedAt
+  updatedAt  temporal.UpdatedAt
+  record     AiRecord           @relation(fields: [recordId, teamId], references: [id, teamId], onDelete: Cascade)
+
+  @@unique([recordId, teamId])
+}
+
+model AuditLog {
+  id        Uuid               @id @onCreate(uuid(7))
+  teamId    Uuid
+  recordId  Uuid
+  actorId   Uuid
+  action    AuditAction
+  changes   Json?
+  createdAt temporal.CreatedAt
+  record    AiRecord           @relation(fields: [recordId, teamId], references: [id, teamId], onDelete: Cascade)
+  actor     Membership         @relation(fields: [teamId, actorId], references: [teamId, userId], onDelete: Restrict)
+
+  @@index([recordId, createdAt])
+  @@index([teamId, createdAt])
+}
+
+model Invite {
+  id          Uuid               @id @onCreate(uuid(7))
+  teamId      Uuid
+  createdById Uuid
+  role        InviteRole
+  tokenHash   String             @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   temporal.CreatedAt
+  team        Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy   Membership         @relation(fields: [teamId, createdById], references: [teamId, userId], onDelete: Restrict)
+
+  @@index([teamId, expiresAt])
+}

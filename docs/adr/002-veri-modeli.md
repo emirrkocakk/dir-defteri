@@ -1,6 +1,6 @@
 # ADR-002: Veri modeli
 
-- **Durum:** Öneri
+- **Durum:** Kabul
 - **Tarih:** 2026-11-24
 - **Bağlam:** FR-02–FR-05, FR-14, NFR-07, R-12, R-15, R-18
 

@@ -28,8 +28,8 @@ kaydedilen kayıt (gizlilik vetosu, D = 1). "YZ kullanılmadı" görevlerde sonu
 
 ## Durum
 
-**Faz 3 — Mimari ve kodlama** başlıyor. Gereksinimler, kalite planı ve API kontratı hazır; iskelet
-henüz kurulmadı.
+**Faz 3 — Mimari ve kodlama** devam ediyor. Gereksinimler, kalite planı, API kontratı ve backend
+iskeleti hazır; Prisma veri modeli ve DIR puanlama modülü geliştiriliyor.
 
 | Faz | Kapsam | Durum |
 | --- | --- | --- |
@@ -66,14 +66,31 @@ henüz kurulmadı.
 
 ## Kurulum
 
-> İskelet kurulunca (Faz 3, Görev 2) burası doldurulacak. Hedef: tek komutla çalıştırma
-> (`docker compose up`, NFR-06).
+1. Node.js ve Docker Desktop'ı kurup depoyu klonlayın.
+2. `.env.example` dosyasını `.env` olarak kopyalayın.
+3. Bağımlılıkları ve PostgreSQL servislerini başlatın:
 
-Şimdilik:
+   ```sh
+   npm ci
+   npm ci --prefix backend
+   docker compose up -d db test-db
+   ```
 
-1. [GitHub Desktop](https://desktop.github.com/)'u kurun ve repoyu klonlayın.
-2. Dalın `develop` olduğunu kontrol edin.
-3. Çalışmaya başlamadan önce [CONTRIBUTING.md](CONTRIBUTING.md)'yi okuyun.
+4. Prisma sözleşmesini üretin, migrasyonu uygulayın ve sentetik başlangıç verisini yükleyin:
+
+   ```sh
+   npm --prefix backend run prisma:emit
+   npm --prefix backend run prisma:migrate
+   npm --prefix backend run db:seed
+   ```
+
+   Seed komutu 3 ekip, 8 test kullanıcısı ve 20 YZ kaydı üretir; sabit kimlikler sayesinde
+   tekrar çalıştırılabilir. Veriler gerçek kişilere ait değildir. Prisma komutları kök `.env`
+   dosyasındaki `DATABASE_URL` değerini kullanır; test veritabanı `TEST_DATABASE_URL` ile
+   `localhost:5433` üzerinden ayrıdır.
+
+5. Backend testlerini çalıştırın: `npm test`.
+6. Dal ve PR süreci için [CONTRIBUTING.md](CONTRIBUTING.md)'yi okuyun.
 
 ## Ekip
 
