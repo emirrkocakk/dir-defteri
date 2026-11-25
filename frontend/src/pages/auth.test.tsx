@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { db, DEMO_KULLANICI } from '../mocks/db'
+import { db, DEMO_GOREV, DEMO_KULLANICI } from '../mocks/db'
 import { server } from '../mocks/server'
 import { uygulamayiAc } from '../test/render'
 
@@ -23,6 +23,13 @@ describe('Oturum yönlendirmesi', () => {
   it('oturum yokken ana sayfa giriş ekranına yönlendirir', async () => {
     uygulamayiAc('/')
     expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeInTheDocument()
+  })
+
+  it('giriş yapmadan açılan sayfaya, girişten sonra geri döner (ana sayfaya değil)', async () => {
+    const { user } = uygulamayiAc(`/gorevler/${DEMO_GOREV.id}/kayit/yeni`)
+    await girisYap(user, DEMO_KULLANICI.email, DEMO_KULLANICI.parola)
+    expect(await screen.findByRole('heading', { name: DEMO_GOREV.title })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Hoş geldin/ })).not.toBeInTheDocument()
   })
 
   it('kullanım sırasında oturum dolunca (401) giriş ekranına gönderir, girişten sonra geri döner', async () => {
