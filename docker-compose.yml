@@ -29,6 +29,10 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-dir_user}:${POSTGRES_PASSWORD:-dir_pass}@db:5432/${POSTGRES_DB:-dir_db}?schema=public
+      OPENAPI_PATH: /openapi.yaml
+    volumes:
+      # İstekler kontrata göre doğrulanır; kontrat repo kökünde, backend imajının dışında.
+      - ./openapi.yaml:/openapi.yaml:ro
     depends_on:
       - db
 
