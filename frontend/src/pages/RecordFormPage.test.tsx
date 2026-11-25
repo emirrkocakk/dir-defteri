@@ -73,12 +73,12 @@ describe('YZ kaydı formu', () => {
     expect(db.get().kayitlar).toHaveLength(0)
   })
 
-  it('"Yine de kaydet" denirse kaydeder ve pasif devretme olarak işaretler', async () => {
+  it('"Yine de kaydet" denirse kaydeder, pasif devretme işaretiyle puanlamaya geçer', async () => {
     const { user } = uygulamayiAc(ADRES)
     await zorunlulariDoldur(user)
     await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
     await user.click(screen.getByRole('button', { name: 'Yine de kaydet' }))
-    expect(await screen.findByText('Kayıt taslak olarak kaydedildi.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'DIR puanla' })).toBeInTheDocument()
     expect(screen.getByText('Bu kayıt pasif devretme olarak işaretlendi.')).toBeInTheDocument()
     expect(db.get().kayitlar[0]).toMatchObject({
       status: 'draft',
@@ -86,12 +86,12 @@ describe('YZ kaydı formu', () => {
     })
   })
 
-  it('müdahale yazılmışsa sormadan taslak olarak kaydeder', async () => {
+  it('müdahale yazılmışsa sormadan taslak olarak kaydeder ve puanlamaya geçer', async () => {
     const { user } = uygulamayiAc(ADRES)
     await zorunlulariDoldur(user)
     await user.type(screen.getByLabelText('Senin müdahalen'), 'İki yanlış testi düzelttim')
     await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
-    expect(await screen.findByText('Kayıt taslak olarak kaydedildi.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'DIR puanla' })).toBeInTheDocument()
     expect(
       screen.queryByText('Bu kayıt pasif devretme olarak işaretlendi.'),
     ).not.toBeInTheDocument()

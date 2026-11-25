@@ -6,6 +6,7 @@ import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RecordFormPage } from './pages/RecordFormPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ScorePage } from './pages/ScorePage'
 
 export function App() {
   return (
@@ -18,6 +19,7 @@ export function App() {
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
           <Route path="/gorevler/:taskId/kayit/yeni" element={<RecordFormPage />} />
+          <Route path="/kayitlar/:recordId/puanla" element={<ScorePage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

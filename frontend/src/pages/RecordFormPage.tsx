@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
-import { api, type AiRecord, type AiRecordInput, type AiTool, type Task } from '../api/client'
+import { Link, useNavigate, useParams } from 'react-router'
+import { api, type AiRecordInput, type AiTool, type Task } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
+import { GorevBasligi } from '../components/GorevBasligi'
 import { Alan, Dugme, MetinAlani, Secim, Uyari } from '../components/ui'
 import { hataVarMi, type Hatalar } from '../validation/auth'
 import { kayitFormuDogrula, pasifDevretmeMi } from '../validation/record'
@@ -23,23 +24,6 @@ const BOS: AiRecordInput = {
   humanIntervention: '',
   verificationEvidence: '',
   acknowledgeSecretWarning: false,
-}
-
-function GorevBasligi({ gorev }: { gorev: Task }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <p className="text-sm text-slate-500">Görev</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold text-slate-900">{gorev.title}</h1>
-        {gorev.highRisk && (
-          <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
-            Yüksek riskli
-          </span>
-        )}
-      </div>
-      {gorev.description && <p className="text-sm text-slate-600">{gorev.description}</p>}
-    </div>
-  )
 }
 
 /** Karar 4B: müdahale boşsa kaydetmeden önce sorulur. */
@@ -77,20 +61,6 @@ function PasifDevretmeSorusu({
   )
 }
 
-function KayitKaydedildi({ kayit }: { kayit: AiRecord }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <Uyari tur="basari">Kayıt taslak olarak kaydedildi.</Uyari>
-      {kayit.warnings.includes('PASSIVE_DELEGATION') && (
-        <p className="text-sm text-amber-800">Bu kayıt pasif devretme olarak işaretlendi.</p>
-      )}
-      <Link to="/" className="text-sm font-semibold text-marka-600 hover:underline">
-        Ana sayfaya dön
-      </Link>
-    </div>
-  )
-}
-
 export function RecordFormPage() {
   const { taskId = '' } = useParams()
   const [gorev, setGorev] = useState<Task>()
@@ -100,7 +70,7 @@ export function RecordFormPage() {
   const [genelHata, setGenelHata] = useState<string>()
   const [pasifSor, setPasifSor] = useState(false)
   const [gonderiliyor, setGonderiliyor] = useState(false)
-  const [kaydedilen, setKaydedilen] = useState<AiRecord>()
+  const navigate = useNavigate()
 
   useEffect(() => {
     api
@@ -124,7 +94,8 @@ export function RecordFormPage() {
         params: { path: { taskId } },
         body: form,
       })
-      if (data) return setKaydedilen(data)
+      // Kayıt taslak olarak oluştu; puanlama sayfasına geçilir ("Kaydet ve puanla").
+      if (data) return navigate(`/kayitlar/${data.id}/puanla`)
       setHatalar(alanHatalari(error))
       setGenelHata(hataMesaji(error))
     } catch (e) {
@@ -146,14 +117,6 @@ export function RecordFormPage() {
 
   if (yuklemeHatasi) return <Uyari>{yuklemeHatasi}</Uyari>
   if (!gorev) return <p className="text-sm text-slate-500">Yükleniyor…</p>
-  if (kaydedilen) {
-    return (
-      <div className="flex max-w-2xl flex-col gap-6">
-        <GorevBasligi gorev={gorev} />
-        <KayitKaydedildi kayit={kaydedilen} />
-      </div>
-    )
-  }
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">

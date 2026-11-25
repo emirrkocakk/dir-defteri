@@ -123,9 +123,23 @@ export const handlers = [
     db.kaydet()
     return HttpResponse.json(kayit, { status: 201 })
   }),
+
+  http.get(`${API}/ai-records/:recordId`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    return kayit ? HttpResponse.json(kayit) : bulunamadi()
+  }),
 ]
 
 const bulunamadi = () => hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')
+
+/** Kullanıcının ekibindeki bir göreve ait kayıt; değilse undefined (TC-16: başka ekip → 404). */
+function erisilebilirKayit(kullaniciId: string, kayitId: string) {
+  const kayit = db.get().kayitlar.find((r) => r.id === kayitId)
+  return kayit && erisilebilirGorev(kullaniciId, kayit.taskId) ? kayit : undefined
+}
 
 /** Kullanıcının üyesi olduğu ekibin görevi; değilse undefined (404, varlık sızdırılmaz — T6). */
 function erisilebilirGorev(kullaniciId: string, gorevId: string) {
