@@ -65,6 +65,6 @@ Hata önemi: Kritik (veri kaybı, güvenlik açığı, yanlış DIR puanı) 48 s
 | TC-22 | FR-11 (R-08, R-17) | Entegrasyon | Tek üyeli (yalnız lider) ekipte 1 bekleyen kayıt; Markdown dışa aktarım | Kayıt "onaysız" etiketiyle beyanda |
 | TC-23 | FR-02 (R-16) | Entegrasyon | 5 üyeli ekip (varsayılan 5–7); sonra maxMembers dolu ekibe davetle katılma | İlki `TEAM_INCOMPLETE` uyarısız; ikincisi 409 `TEAM_FULL` |
 | TC-24 | FR-08 (R-20) | Birim | Bant sınırları: (1,3,4), (1,3,5), (2,4,5), (3,3,5), (3,5,5), (4,4,5) | 9 → 0–10; 12 → 11–35; 32 → 11–35; 36 → 36–60; 60 → 36–60; 64 → 61–100 |
-| TC-25 | FR-09, FR-16 (R-20) | Entegrasyon | Komutta `sk-` ile başlayan anahtar benzeri metin, uyarı onaylanarak kaydedilir; sonra (4,5,5) ile puanlanır | D = 1 kaydedilir; DIR% 0, veto uyarısı, bant 0–10 |
+| TC-25 | FR-09, FR-16 (R-20) | Entegrasyon | Komutta `sk-` ile başlayan anahtar benzeri metin, uyarı onaylanarak kaydedilir; sonra (4,5,5) ile puanlanır | D = 1 kaydedilir; DIR% 0, `VETO_PRIVACY` uyarısı, bant 0–10 |
 
 Henüz testi olmayan: FR-12, FR-14 (Faz 4'te eklenecek).

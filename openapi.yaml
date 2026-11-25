@@ -400,7 +400,8 @@ paths:
         Puan DIR V2'ye göre hesaplanır (R-20): dirPercent = Math.floor((d*i*r*8)/10), band ile döner.
         Görev yüksek riskliyse ve R < 4 ise dirPercent 0, vetoed true ve VETO_LOW_REVIEW uyarısı
         döner (200; bu bir hata değil uyarıdır). Kayıt FR-16 uyarısı onaylanarak kaydedildiyse
-        (gizlilik vetosu) gönderilen d yerine d = 1 kaydedilir, dirPercent 0 ve vetoed true olur (TC-25). Kayıt "approved" ise puan değişikliği de onayı
+        (gizlilik vetosu) gönderilen d yerine d = 1 kaydedilir, dirPercent 0, vetoed true ve VETO_PRIVACY
+        uyarısı döner (TC-25). Veto edilen kaydın bandı 0-10'dur. Kayıt "approved" ise puan değişikliği de onayı
         düşürür (FR-15, APPROVAL_RESET).
       parameters: [ { $ref: '#/components/parameters/RecordId' } ]
       requestBody:
@@ -825,7 +826,7 @@ components:
         reviewComment: { type: [string, 'null'], description: Son düzeltme isteğinin açıklaması }
         warnings:
           type: array
-          items: { type: string, enum: [PASSIVE_DELEGATION, SECRET_PATTERN, VETO_LOW_REVIEW, APPROVAL_RESET] }
+          items: { type: string, enum: [PASSIVE_DELEGATION, SECRET_PATTERN, VETO_LOW_REVIEW, VETO_PRIVACY, APPROVAL_RESET] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     HistoryEntry:
