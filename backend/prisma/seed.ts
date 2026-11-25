@@ -139,8 +139,10 @@ async function seedDatabase(): Promise<void> {
     }
 
     for (const task of tasks) {
+      const { ownerId, ...taskData } = task;
+
       await db.orm.public.Task.upsert({
-        create: task,
+        create: taskData,
         update: {
           phaseId: task.phaseId,
           title: task.title,
@@ -155,7 +157,7 @@ async function seedDatabase(): Promise<void> {
         create: {
           taskId: task.id,
           teamId: task.teamId,
-          userId: task.ownerId,
+          userId: ownerId,
         },
         update: {},
       });
