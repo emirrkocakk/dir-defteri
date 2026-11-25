@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dir_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dir_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-dir_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  test-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dir_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dir_pass}
+      POSTGRES_DB: dir_test_db
+    ports:
+      - "5433:5432"
+
+  backend:
+    build: ./backend
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dir_user}:${POSTGRES_PASSWORD:-dir_pass}@db:5432/${POSTGRES_DB:-dir_db}?schema=public
+    depends_on:
+      - db
+
+volumes:
+  pgdata:
