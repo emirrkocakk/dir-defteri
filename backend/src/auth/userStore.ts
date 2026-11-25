@@ -1,38 +1,33 @@
-import crypto from "crypto";
+import crypto from "node:crypto";
 
 export interface UserRecord {
   id: string;
   email: string;
   name: string;
   passwordHash: string;
-  createdAt: Date;
 }
 
 const usersByEmail = new Map<string, UserRecord>();
 const usersById = new Map<string, UserRecord>();
 
 export const userStore = {
-  async findByEmail(email: string): Promise<UserRecord | null> {
-    return usersByEmail.get(email.toLowerCase()) ?? null;
+  findByEmail(email: string): UserRecord | undefined {
+    return usersByEmail.get(email.toLowerCase());
   },
-
-  async findById(id: string): Promise<UserRecord | null> {
-    return usersById.get(id) ?? null;
+  findById(id: string): UserRecord | undefined {
+    return usersById.get(id);
   },
-
-  async create(data: { email: string; name: string; passwordHash: string }): Promise<UserRecord> {
+  create(input: { email: string; name: string; passwordHash: string }): UserRecord {
     const record: UserRecord = {
       id: crypto.randomUUID(),
-      email: data.email.toLowerCase(),
-      name: data.name,
-      passwordHash: data.passwordHash,
-      createdAt: new Date(),
+      email: input.email.toLowerCase(),
+      name: input.name,
+      passwordHash: input.passwordHash,
     };
     usersByEmail.set(record.email, record);
     usersById.set(record.id, record);
     return record;
   },
-
   clear(): void {
     usersByEmail.clear();
     usersById.clear();
