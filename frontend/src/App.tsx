@@ -4,6 +4,7 @@ import { GuestOnly, RequireAuth } from './components/RouteGuards'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { RecordFormPage } from './pages/RecordFormPage'
 import { RegisterPage } from './pages/RegisterPage'
 
 export function App() {
@@ -16,6 +17,7 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="/gorevler/:taskId/kayit/yeni" element={<RecordFormPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
