@@ -9,12 +9,6 @@
   --color-marka-800: #123a56;
 }
 
-/* Temel yazı boyutu 16px yerine 18px (Onur Özcan'ın isteği). Tailwind ölçüleri rem olduğu için
-   tüm yazılar ve aralıklar aynı oranda büyür. */
-html {
-  font-size: 18px;
-}
-
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }

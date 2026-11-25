@@ -6,8 +6,10 @@ import type {
   ErrorCode,
   LoginRequest,
   RegisterRequest,
+  ScoreInput,
 } from '../api/client'
 import { db, disaAc } from './db'
+import { puanHesapla } from './dir'
 
 // openapi.yaml'daki uçların sahte karşılıkları. Durum kodları ve hata kodları kontrata uyar;
 // backend hazır olunca `npm run dev` ile aynı ekranlar gerçek API'ye bağlanır.
@@ -131,7 +133,46 @@ export const handlers = [
     const kayit = erisilebilirKayit(k.id, String(params.recordId))
     return kayit ? HttpResponse.json(kayit) : bulunamadi()
   }),
+
+  http.put(`${API}/ai-records/:recordId/score`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    if (!kayit) return bulunamadi()
+    if (kayit.ownerId !== k.id) return hata(403, 'FORBIDDEN', 'Yalnız kayıt sahibi puanlar')
+    const g = (await request.json()) as ScoreInput
+    const detay = puanHatalari(g)
+    if (detay.length) return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', detay)
+    const gorev = db.get().gorevler.find((t) => t.id === kayit.taskId)
+    const { score, uyari } = puanHesapla(g, {
+      yuksekRisk: !!gorev?.highRisk,
+      gizlilikUyarisiOnaylandi: kayit.warnings.includes('SECRET_PATTERN'),
+    })
+    kayit.score = score
+    kayit.warnings = [
+      ...kayit.warnings.filter((w) => !w.startsWith('VETO_')),
+      ...(uyari ? [uyari] : []),
+    ]
+    kayit.updatedAt = new Date().toISOString()
+    db.kaydet()
+    return HttpResponse.json(kayit)
+  }),
 ]
+
+function puanHatalari(g: ScoreInput): NonNullable<ApiError['details']> {
+  const d: NonNullable<ApiError['details']> = []
+  for (const alan of ['d', 'i', 'r'] as const) {
+    if (!Number.isInteger(g[alan]) || g[alan] < 1 || g[alan] > 5) {
+      d.push({ field: alan, message: '1–5 arası tam sayı olmalı' })
+    }
+  }
+  for (const alan of ['dReason', 'iReason', 'rReason'] as const) {
+    const n = g[alan]?.trim().length ?? 0
+    if (n < 1 || n > 2000) d.push({ field: alan, message: '1–2000 karakter olmalı' })
+  }
+  return d
+}
 
 const bulunamadi = () => hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')
 

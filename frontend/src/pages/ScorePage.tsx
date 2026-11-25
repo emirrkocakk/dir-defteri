@@ -1,13 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router'
 import { api, type AiRecord, type ScoreInput, type Task } from '../api/client'
-import { hataMesaji } from '../api/errors'
+import { alanHatalari, hataMesaji } from '../api/errors'
 import { GorevBasligi } from '../components/GorevBasligi'
 import { Dugme, MetinAlani, Uyari } from '../components/ui'
+import { BANTLAR, VETO_MESAJI } from '../dir/bantlar'
 import { BOYUTLAR, type BoyutBilgisi } from '../dir/seviyeler'
 
-// UC-04 · FR-07: kaydın D, I, R puanlaması. Puan ve bant sunucuda hesaplanır (R-20);
-// bu parçada yalnız seçim ve gerekçe kutuları var, kaydetme sonraki parçada.
+// UC-04 · FR-07–FR-09: kaydın D, I, R puanlaması. Skor, bant ve veto SUNUCUDA hesaplanır (R-20);
+// arayüz yalnız sonucu gösterir, böylece hesap tek yerde kalır.
 
 type Puanlar = Pick<ScoreInput, 'd' | 'i' | 'r'>
 type Gerekceler = Pick<ScoreInput, 'dReason' | 'iReason' | 'rReason'>
@@ -17,10 +18,12 @@ const GEREKCE_ALANI = { d: 'dReason', i: 'iReason', r: 'rReason' } as const
 function PuanSecici({
   boyut,
   deger,
+  hata,
   onSec,
 }: {
   boyut: BoyutBilgisi
   deger?: number
+  hata?: string
   onSec: (n: number) => void
 }) {
   const baslikId = `puan-${boyut.anahtar}`
@@ -51,8 +54,8 @@ function PuanSecici({
           </button>
         ))}
       </div>
-      <p className="min-h-5 text-sm text-slate-500">
-        {deger ? boyut.seviyeler[deger - 1] : 'Bir puan seç.'}
+      <p className={`min-h-5 text-sm ${hata ? 'text-red-600' : 'text-slate-500'}`}>
+        {hata ?? (deger ? boyut.seviyeler[deger - 1] : 'Bir puan seç.')}
       </p>
     </div>
   )
@@ -70,6 +73,46 @@ function KayitOzeti({ kayit }: { kayit: AiRecord }) {
   )
 }
 
+/** Karar 2B: veto uyarısı skor kartının içinde gösterilir. */
+function SonucKarti({ kayit }: { kayit: AiRecord }) {
+  if (!kayit.score) return null
+  const bant = BANTLAR[kayit.score.band]
+  const veto = kayit.warnings.find(
+    (w): w is 'VETO_LOW_REVIEW' | 'VETO_PRIVACY' => w === 'VETO_LOW_REVIEW' || w === 'VETO_PRIVACY',
+  )
+  return (
+    <section
+      aria-label="DIR skoru"
+      className={`flex flex-col gap-2 rounded-xl border p-4 ${bant.kutu}`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-medium">DIR skoru</p>
+        <p className="text-sm font-semibold">{bant.ad}</p>
+      </div>
+      <p className="text-3xl font-semibold">{kayit.score.dirPercent}</p>
+      <p className="text-xs">
+        D {kayit.score.d} · I {kayit.score.i} · R {kayit.score.r}
+      </p>
+      {veto && (
+        <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">
+          {VETO_MESAJI[veto]}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function puanFormuDogrula(puanlar: Partial<Puanlar>, gerekceler: Gerekceler) {
+  const h: Record<string, string> = {}
+  for (const b of BOYUTLAR) {
+    if (!puanlar[b.anahtar]) h[b.anahtar] = 'Bir puan seç.'
+    if (!gerekceler[GEREKCE_ALANI[b.anahtar]].trim()) {
+      h[GEREKCE_ALANI[b.anahtar]] = 'Gerekçe yaz.'
+    }
+  }
+  return h
+}
+
 export function ScorePage() {
   const { recordId = '' } = useParams()
   const [kayit, setKayit] = useState<AiRecord>()
@@ -81,6 +124,9 @@ export function ScorePage() {
     iReason: '',
     rReason: '',
   })
+  const [hatalar, setHatalar] = useState<Record<string, string>>({})
+  const [genelHata, setGenelHata] = useState<string>()
+  const [gonderiliyor, setGonderiliyor] = useState(false)
 
   useEffect(() => {
     async function yukle() {
@@ -90,13 +136,40 @@ export function ScorePage() {
       if (!t.data) return setYuklemeHatasi(hataMesaji(t.error))
       setKayit(r.data)
       setGorev(t.data)
+      // Daha önce puanlanmışsa form o puanlarla açılır.
+      const s = r.data.score
+      if (s) {
+        setPuanlar({ d: s.d, i: s.i, r: s.r })
+        setGerekceler({ dReason: s.dReason, iReason: s.iReason, rReason: s.rReason })
+      }
     }
     yukle().catch((e: unknown) => setYuklemeHatasi(hataMesaji(e)))
   }, [recordId])
 
-  // Kaydetme bir sonraki parçada bağlanacak.
+  async function kaydet(body: ScoreInput) {
+    setGonderiliyor(true)
+    setGenelHata(undefined)
+    try {
+      const { data, error } = await api.PUT('/ai-records/{recordId}/score', {
+        params: { path: { recordId } },
+        body,
+      })
+      if (data) return setKayit(data)
+      setHatalar(alanHatalari(error))
+      setGenelHata(hataMesaji(error))
+    } catch (e) {
+      setGenelHata(hataMesaji(e))
+    } finally {
+      setGonderiliyor(false)
+    }
+  }
+
   function gonder(e: FormEvent) {
     e.preventDefault()
+    const h = puanFormuDogrula(puanlar, gerekceler)
+    setHatalar(h)
+    if (Object.keys(h).length) return
+    void kaydet({ ...(puanlar as Puanlar), ...gerekceler })
   }
 
   if (yuklemeHatasi) return <Uyari>{yuklemeHatasi}</Uyari>
@@ -106,12 +179,14 @@ export function ScorePage() {
     <div className="flex max-w-2xl flex-col gap-6">
       <GorevBasligi gorev={gorev} />
       <KayitOzeti kayit={kayit} />
+      <SonucKarti kayit={kayit} />
       <form
         noValidate
         onSubmit={gonder}
         className="flex flex-col gap-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
       >
         <h2 className="text-lg font-semibold text-slate-900">DIR puanla</h2>
+        {genelHata && <Uyari>{genelHata}</Uyari>}
         {BOYUTLAR.map((b) => {
           const alan = GEREKCE_ALANI[b.anahtar]
           return (
@@ -119,6 +194,7 @@ export function ScorePage() {
               <PuanSecici
                 boyut={b}
                 deger={puanlar[b.anahtar]}
+                hata={hatalar[b.anahtar]}
                 onSec={(n) => setPuanlar({ ...puanlar, [b.anahtar]: n })}
               />
               <MetinAlani
@@ -127,13 +203,16 @@ export function ScorePage() {
                 rows={2}
                 maxLength={2000}
                 value={gerekceler[alan]}
+                hata={hatalar[alan]}
                 onChange={(e) => setGerekceler({ ...gerekceler, [alan]: e.target.value })}
               />
             </div>
           )
         })}
         <div className="flex justify-end">
-          <Dugme type="submit">Puanı kaydet</Dugme>
+          <Dugme type="submit" yukleniyor={gonderiliyor}>
+            Puanı kaydet
+          </Dugme>
         </div>
       </form>
     </div>
