@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DIR Defteri API
-  version: 0.2.0
+  version: 0.3.0
   description: >
     DIR Defteri API kontratı. Kod bu dosyaya uyar; değişiklik önce burada yapılır (frontend ve
     backend sorumlusunun onayıyla). Kimlik doğrulama httpOnly çerezdeki JWT ile yapılır.
@@ -397,8 +397,10 @@ paths:
       operationId: scoreRecord
       summary: D, I, R puanlama; DIR% döner — kayıt sahibi (UC-04, FR-07–FR-09)
       description: >
+        Puan DIR V2'ye göre hesaplanır (R-20): dirPercent = Math.floor((d*i*r*8)/10), band ile döner.
         Görev yüksek riskliyse ve R < 4 ise dirPercent 0, vetoed true ve VETO_LOW_REVIEW uyarısı
-        döner (200; bu bir hata değil uyarıdır). Kayıt "approved" ise puan değişikliği de onayı
+        döner (200; bu bir hata değil uyarıdır). Kayıt FR-16 uyarısı onaylanarak kaydedildiyse
+        (gizlilik vetosu) gönderilen d yerine d = 1 kaydedilir, dirPercent 0 ve vetoed true olur (TC-25). Kayıt "approved" ise puan değişikliği de onayı
         düşürür (FR-15, APPROVAL_RESET).
       parameters: [ { $ref: '#/components/parameters/RecordId' } ]
       requestBody:
@@ -779,7 +781,7 @@ components:
       enum: [draft, pending_review, approved, changes_requested]
     Score:
       type: object
-      required: [d, i, r, dReason, iReason, rReason, dirPercent, vetoed]
+      required: [d, i, r, dReason, iReason, rReason, dirPercent, band, vetoed]
       properties:
         d: { type: integer, minimum: 1, maximum: 5 }
         i: { type: integer, minimum: 1, maximum: 5 }
@@ -788,11 +790,17 @@ components:
         iReason: { type: string }
         rReason: { type: string }
         dirPercent:
-          type: number
+          type: integer
           minimum: 0
           maximum: 100
-          description: (d*i*r*8)/10, en fazla bir ondalık (ör. 3.2, 80); veto ise 0
-        vetoed: { type: boolean }
+          description: >
+            DIR V2 (R-20): Math.floor((d*i*r*8)/10), aşağı yuvarlanmış tam sayı (ör. (1,1,1) → 0,
+            (2,1,2) → 3, (4,4,4) → 51, (5,4,5) → 80); veto ise 0
+        band:
+          type: string
+          enum: ['0-10', '11-35', '36-60', '61-100']
+          description: dirPercent'in DIR V2 bandı (FR-08, R-20); veto ise '0-10'
+        vetoed: { type: boolean, description: Yüksek risk vetosu (R < 4) veya gizlilik vetosu (FR-16) }
     AiRecord:
       type: object
       required: [id, taskId, ownerId, status, tool, score, warnings, createdAt, updatedAt]
