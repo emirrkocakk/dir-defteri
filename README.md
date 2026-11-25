@@ -59,6 +59,7 @@ henüz kurulmadı.
 | [docs/gereksinimler.md](docs/gereksinimler.md) | Aktörler, FR-01–FR-16, NFR-01–NFR-09, use case'ler, kararlar (R-xx) |
 | [docs/kalite-ve-test.md](docs/kalite-ve-test.md) | Kalite hedefleri, kalite kapıları K0–K5, test seviyeleri, TC-01–TC-23 |
 | [docs/guvenlik.md](docs/guvenlik.md) | STRIDE tehditleri ve önlemleri |
+| [docs/adr/](docs/adr/) | Faz 3 mimari kararları (ADR-001–004) |
 | [openapi.yaml](openapi.yaml) | API kontratı (tek doğruluk kaynağı) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Çalışma şekli: dallar, issue/PR süreci, roller, kim onaylıyor |
 | [docs/calisma-prensipleri.md](docs/calisma-prensipleri.md) | Çalışma prensipleri |
