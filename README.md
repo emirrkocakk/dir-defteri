@@ -89,8 +89,14 @@ iskeleti hazır; Prisma veri modeli ve DIR puanlama modülü geliştiriliyor.
    dosyasındaki `DATABASE_URL` değerini kullanır; test veritabanı `TEST_DATABASE_URL` ile
    `localhost:5433` üzerinden ayrıdır.
 
-5. Backend testlerini çalıştırın: `npm test`.
-6. Dal ve PR süreci için [CONTRIBUTING.md](CONTRIBUTING.md)'yi okuyun.
+5. Backend'i başlatın: `npm --prefix backend run dev`. API `http://localhost:3000/api`
+   altındadır ve her istek `openapi.yaml`'a göre doğrulanır. `.env`'deki `JWT_SECRET` en az 32
+   karakter olmalıdır, aksi halde sunucu başlamaz. Frontend için ayrı terminalde
+   `npm --prefix frontend run dev` (`http://localhost:5173`, `/api` isteklerini backend'e aktarır).
+6. Backend testlerini çalıştırın: `npm test`. Veritabanı testleri `TEST_DATABASE_URL`
+   tanımlıysa çalışır; önce `docker compose up -d test-db`, sonra migrasyonu test veritabanına
+   uygulayın (`DATABASE_URL` yerine test adresini vererek `npm --prefix backend run prisma:migrate`).
+7. Dal ve PR süreci için [CONTRIBUTING.md](CONTRIBUTING.md)'yi okuyun.
 
 ## Ekip
 

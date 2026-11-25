@@ -1,13 +1,14 @@
-import "dotenv/config";
-import express from "express";
+// prisma/db.ts kök .env dosyasını yükler (.env.example'dan kopyalanır); Docker'da değişkenler
+// env_file ile gelir.
+import { db } from "../prisma/db.js";
+import { createApp } from "./app.js";
+import { createPrismaUserRepository } from "./auth/userRepository.js";
+import { loadConfig } from "./config.js";
 
-const app = express();
-const PORT = process.env.PORT || 3000;
+const config = loadConfig();
+const app = createApp({ config, users: createPrismaUserRepository(db) });
+const port = Number(process.env.PORT ?? 3000);
 
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok" });
-});
-
-app.listen(PORT, () => {
-  console.log(`Backend listening on port ${PORT}`);
+app.listen(port, () => {
+  console.log(`Backend listening on port ${port}`);
 });
