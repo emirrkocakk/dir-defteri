@@ -47,6 +47,9 @@ jobs:
   secret-scan:
     name: Gizli Anahtar Taramasi (Uyari modu)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     continue-on-error: true
     steps:
       - name: Kodu cek
