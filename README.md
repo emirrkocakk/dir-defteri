@@ -13,15 +13,18 @@ ve sonucun nasıl doğrulandığı kaydedilmiyor. Beyanlar dönem sonunda hafız
 tutarsız kalıyor. DIR Defteri her kullanımı anında kaydettirir, puanlatır, ekipten bir başkasına
 onaylatır ve beyanı otomatik üretir.
 
-**DIR puanı:** Her kayıt D, I, R için 1–5 arası puanlanır; `DIR% = D × I × R × 0,8`.
-Yüksek riskli görevde R < 4 ise puan 0'dır (veto). "YZ kullanılmadı" görevlerde sonuç "uygulanmaz"dır.
+**DIR puanı (DIR V2, R-20):** Her kayıt D, I, R için 1–5 arası puanlanır;
+`DIR% = Floor(0,8 × D × I × R)`, aşağı yuvarlanmış tam sayı. Puan 4 bantla gösterilir: 0–10 Pasif
+devretme, 11–35 Sınırlı katılım, 36–60 Etkin ve dengeli, 61–100 Üst düzey sorumluluk.
+Veto (puan 0): yüksek riskli görevde R < 4 ya da gizli anahtar / kişisel veri uyarısı onaylanarak
+kaydedilen kayıt (gizlilik vetosu, D = 1). "YZ kullanılmadı" görevlerde sonuç "uygulanmaz"dır.
 
-| Senaryo | D, I, R | DIR% |
-| --- | --- | --- |
-| A | 1, 1, 1 | 0,8 |
-| B, C | 5, 4, 5 | 80,0 |
-| D | 2, 1, 2 | 3,2 |
-| E | YZ kullanılmadı | uygulanmaz |
+| Senaryo | D, I, R | DIR% | Bant |
+| --- | --- | --- | --- |
+| A | 1, 1, 1 | 0 | 0–10 |
+| B, C | 5, 4, 5 | 80 | 61–100 |
+| D | 2, 1, 2 | 3 | 0–10 |
+| E | YZ kullanılmadı | uygulanmaz | — |
 
 ## Durum
 
@@ -56,6 +59,7 @@ henüz kurulmadı.
 | [docs/gereksinimler.md](docs/gereksinimler.md) | Aktörler, FR-01–FR-16, NFR-01–NFR-09, use case'ler, kararlar (R-xx) |
 | [docs/kalite-ve-test.md](docs/kalite-ve-test.md) | Kalite hedefleri, kalite kapıları K0–K5, test seviyeleri, TC-01–TC-23 |
 | [docs/guvenlik.md](docs/guvenlik.md) | STRIDE tehditleri ve önlemleri |
+| [docs/adr/](docs/adr/) | Faz 3 mimari kararları (ADR-001–004) |
 | [openapi.yaml](openapi.yaml) | API kontratı (tek doğruluk kaynağı) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Çalışma şekli: dallar, issue/PR süreci, roller, kim onaylıyor |
 | [docs/calisma-prensipleri.md](docs/calisma-prensipleri.md) | Çalışma prensipleri |

@@ -1,0 +1,63 @@
+name: CI Kalite Kapisi (K2)
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+jobs:
+  quality-gate:
+    name: Build, Lint, Test ve Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu cek
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bagimliliklari kur
+        run: |
+          npm ci
+          npm --prefix backend ci
+          if [ -f frontend/package-lock.json ]; then npm --prefix frontend ci; fi
+
+      - name: Statik analiz (Lint)
+        run: npm run lint
+
+      - name: Derleme (Backend ve Frontend)
+        run: |
+          npm --prefix backend run build
+          if [ -f frontend/package.json ]; then npm --prefix frontend run build; fi
+
+      - name: Test ve kapsam (Uyari modu)
+        continue-on-error: true
+        run: npm --prefix backend test -- --coverage
+
+      - name: Bagimlilik guvenlik taramasi (Uyari modu)
+        continue-on-error: true
+        run: |
+          npm audit --audit-level=high
+          npm --prefix backend audit --audit-level=high
+          if [ -f frontend/package-lock.json ]; then npm --prefix frontend audit --audit-level=high; fi
+
+  secret-scan:
+    name: Gizli Anahtar Taramasi (Uyari modu)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    continue-on-error: true
+    steps:
+      - name: Kodu cek
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks taramasi
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
