@@ -8,6 +8,9 @@ export type ErrorCode = ApiError['code']
 export type RegisterRequest = components['schemas']['RegisterRequest']
 export type LoginRequest = components['schemas']['LoginRequest']
 export type TeamSummary = components['schemas']['TeamSummary']
+export type Task = components['schemas']['Task']
+export type AiTool = components['schemas']['AiTool']
+export type AiRecordInput = components['schemas']['AiRecordInput']
 
 // Oturum httpOnly `session` çerezinde (T2). Tarayıcı çerezi kendisi gönderir;
 // JWT JavaScript'e hiç gelmez, localStorage'a yazılmaz.

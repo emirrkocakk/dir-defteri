@@ -1,0 +1,128 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router'
+import { api, type AiRecordInput, type AiTool, type Task } from '../api/client'
+import { hataMesaji } from '../api/errors'
+import { Alan, Dugme, MetinAlani, Secim, Uyari } from '../components/ui'
+
+// UC-03 · FR-05: görev için YZ kaydı formu. Alanlar ve sınırlar openapi.yaml → AiRecordInput.
+const ARACLAR: ReadonlyArray<{ deger: AiTool; ad: string }> = [
+  { deger: 'claude', ad: 'Claude' },
+  { deger: 'chatgpt', ad: 'ChatGPT' },
+  { deger: 'copilot', ad: 'GitHub Copilot' },
+  { deger: 'gemini', ad: 'Gemini' },
+  { deger: 'other', ad: 'Diğer' },
+]
+
+const BOS: AiRecordInput = {
+  tool: 'claude',
+  purpose: '',
+  prompt: '',
+  outputSummary: '',
+  humanIntervention: '',
+  verificationEvidence: '',
+  acknowledgeSecretWarning: false,
+}
+
+function GorevBasligi({ gorev }: { gorev: Task }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm text-slate-500">Görev</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-2xl font-semibold text-slate-900">{gorev.title}</h1>
+        {gorev.highRisk && (
+          <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700">
+            Yüksek riskli
+          </span>
+        )}
+      </div>
+      {gorev.description && <p className="text-sm text-slate-600">{gorev.description}</p>}
+    </div>
+  )
+}
+
+export function RecordFormPage() {
+  const { taskId = '' } = useParams()
+  const [gorev, setGorev] = useState<Task>()
+  const [yuklemeHatasi, setYuklemeHatasi] = useState<string>()
+  const [form, setForm] = useState<AiRecordInput>(BOS)
+
+  useEffect(() => {
+    api
+      .GET('/tasks/{taskId}', { params: { path: { taskId } } })
+      .then(({ data, error }) => (data ? setGorev(data) : setYuklemeHatasi(hataMesaji(error))))
+      .catch((e: unknown) => setYuklemeHatasi(hataMesaji(e)))
+  }, [taskId])
+
+  const metin = (ad: keyof AiRecordInput) => ({
+    value: String(form[ad] ?? ''),
+    onChange: (e: { target: { value: string } }) => setForm({ ...form, [ad]: e.target.value }),
+    maxLength: 10000,
+  })
+
+  // Kaydetme bir sonraki parçada bağlanacak.
+  function gonder(e: FormEvent) {
+    e.preventDefault()
+  }
+
+  if (yuklemeHatasi) return <Uyari>{yuklemeHatasi}</Uyari>
+  if (!gorev) return <p className="text-sm text-slate-500">Yükleniyor…</p>
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-6">
+      <GorevBasligi gorev={gorev} />
+      <form
+        noValidate
+        onSubmit={gonder}
+        className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      >
+        <h2 className="text-lg font-semibold text-slate-900">Yeni YZ kaydı</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Secim
+            etiket="Kullandığın araç"
+            secenekler={ARACLAR}
+            value={form.tool}
+            onChange={(e) => setForm({ ...form, tool: e.target.value as AiTool })}
+          />
+          {form.tool === 'other' && (
+            <Alan etiket="Aracın adı" {...metin('toolOther')} maxLength={100} />
+          )}
+        </div>
+        <MetinAlani
+          etiket="Amaç"
+          placeholder="Giriş formu için sınır değer testleri yazdırmak"
+          {...metin('purpose')}
+        />
+        <MetinAlani
+          etiket="YZ'ye ne istedin (istem)"
+          placeholder="İsteminin kendisini ya da önemli kısmını yapıştır"
+          {...metin('prompt')}
+        />
+        <MetinAlani
+          etiket="Ne üretti (çıktı özeti)"
+          placeholder="12 test üretti, 2'sinin beklenen değeri yanlıştı"
+          {...metin('outputSummary')}
+        />
+        <MetinAlani
+          etiket="Senin müdahalen"
+          placeholder="Yanlış iki testi gereksinime göre düzelttim"
+          ipucu="Neyi değiştirdin, neyi reddettin? Boş bırakılırsa kayıt pasif devretme sayılır."
+          {...metin('humanIntervention')}
+        />
+        <MetinAlani
+          etiket="Nasıl doğruladın"
+          placeholder="Testleri kendim çalıştırdım, 7 ve 8 karakteri elle denedim"
+          {...metin('verificationEvidence')}
+        />
+        <div className="flex justify-end gap-3">
+          <Link
+            to="/"
+            className="inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+          >
+            Vazgeç
+          </Link>
+          <Dugme type="submit">Kaydet ve puanla</Dugme>
+        </div>
+      </form>
+    </div>
+  )
+}

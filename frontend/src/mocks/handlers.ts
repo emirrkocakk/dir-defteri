@@ -91,4 +91,17 @@ export const handlers = [
     if (!k) return oturumYok()
     return HttpResponse.json(db.get().ekipler[k.id] ?? [])
   }),
+
+  http.get(`${API}/tasks/:taskId`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const ekipIdleri = (db.get().ekipler[k.id] ?? []).map((e) => e.id)
+    const gorev = db.get().gorevler.find((g) => g.id === params.taskId)
+    // Üyesi olunmayan ekibin görevi de "bulunamadı" döner; varlığı sızdırılmaz (T6).
+    if (!gorev || !ekipIdleri.includes(gorev.teamId)) {
+      return hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')
+    }
+    return HttpResponse.json(gorev)
+  }),
 ]

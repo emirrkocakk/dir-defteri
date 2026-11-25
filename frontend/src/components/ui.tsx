@@ -1,4 +1,11 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import {
+  useId,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react'
 
 interface AlanProps extends InputHTMLAttributes<HTMLInputElement> {
   etiket: string
@@ -34,6 +41,60 @@ export function Alan({ etiket, hata, ipucu, ...input }: AlanProps) {
           {ipucu}
         </p>
       ) : null}
+    </div>
+  )
+}
+
+const KUTU =
+  'rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base shadow-sm outline-none transition focus:border-marka-600 focus:ring-2 focus:ring-marka-100 sm:text-sm'
+
+interface MetinAlaniProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  etiket: string
+  ipucu?: string
+}
+
+export function MetinAlani({ etiket, ipucu, ...textarea }: MetinAlaniProps) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-slate-700">
+        {etiket}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        aria-describedby={ipucu ? `${id}-ipucu` : undefined}
+        className={`${KUTU} resize-y`}
+        {...textarea}
+      />
+      {ipucu && (
+        <p id={`${id}-ipucu`} className="text-sm text-slate-500">
+          {ipucu}
+        </p>
+      )}
+    </div>
+  )
+}
+
+interface SecimProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  etiket: string
+  secenekler: ReadonlyArray<{ deger: string; ad: string }>
+}
+
+export function Secim({ etiket, secenekler, ...select }: SecimProps) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-slate-700">
+        {etiket}
+      </label>
+      <select id={id} className={KUTU} {...select}>
+        {secenekler.map((s) => (
+          <option key={s.deger} value={s.deger}>
+            {s.ad}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

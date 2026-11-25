@@ -1,4 +1,4 @@
-import type { TeamSummary, User } from '../api/client'
+import type { Task, TeamSummary, User } from '../api/client'
 
 // Yalnız geliştirme ve test için sahte veri. Tüm kişiler ve adresler uydurmadır;
 // gerçek kişisel veri eklemeyin (CONTRIBUTING.md → Yapılmaması gerekenler).
@@ -11,6 +11,7 @@ interface MockDurum {
   kullanicilar: MockKullanici[]
   /** Kullanıcı kimliği → üyesi olduğu ekipler */
   ekipler: Record<string, TeamSummary[]>
+  gorevler: Task[]
   /** Oturumdaki kullanıcının kimliği; gerçek API'de bu httpOnly çerezdeki JWT'dir. */
   oturum: string | null
   /** e-posta → son 15 dakikadaki hatalı deneme zamanları (T1, TC-02) */
@@ -25,13 +26,29 @@ export const DEMO_KULLANICI = {
   parola: 'Parola123',
 } satisfies MockKullanici
 
+const KALITE_EKIBI = '7d1e4b9a-3c2f-4e8a-b6d5-1a2b3c4d5e01'
+
+/** Demo akışındaki yüksek riskli görev; ekip ve görev ekranları gelene kadar adresle açılır. */
+export const DEMO_GOREV = {
+  id: '3f6a8c1d-2b4e-4f70-9a1b-5c6d7e8f9001',
+  teamId: KALITE_EKIBI,
+  phaseId: '9b2c4d6e-8f10-4a12-b345-6789abcdef01',
+  title: 'Giriş ekranı testleri',
+  description: 'Giriş ve kayıt ekranları için sınır değer testleri',
+  dueDate: '2026-11-25',
+  highRisk: true,
+  noAiUsed: false,
+  assigneeIds: [DEMO_KULLANICI.id],
+  warnings: [],
+} satisfies Task
+
 function baslangic(): MockDurum {
   return {
     kullanicilar: [{ ...DEMO_KULLANICI }],
     ekipler: {
       [DEMO_KULLANICI.id]: [
         {
-          id: '7d1e4b9a-3c2f-4e8a-b6d5-1a2b3c4d5e01',
+          id: KALITE_EKIBI,
           name: 'Kalite Kaşifleri',
           course: 'Yazılım Kalite Standartları',
           term: '2026 Güz',
@@ -46,6 +63,7 @@ function baslangic(): MockDurum {
         },
       ],
     },
+    gorevler: [{ ...DEMO_GOREV, assigneeIds: [...DEMO_GOREV.assigneeIds] }],
     oturum: null,
     hataliDenemeler: {},
   }
@@ -54,7 +72,7 @@ function baslangic(): MockDurum {
 // Tarayıcıdaki mock modunda sayfa yenilense de sahte oturum kaybolmasın diye durum
 // sessionStorage'da tutulur. Bu yalnız MSW'nin kendi sahte veritabanıdır; uygulama kodu
 // hiçbir oturum bilgisini tarayıcı depolamasına yazmaz.
-const ANAHTAR = 'dir-defteri-mock-db'
+const ANAHTAR = 'dir-defteri-mock-db-v2'
 const kalici = import.meta.env.MODE === 'mock' && typeof sessionStorage !== 'undefined'
 
 function yukle(): MockDurum {
