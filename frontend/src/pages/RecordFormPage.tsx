@@ -105,7 +105,7 @@ export function RecordFormPage() {
         <MetinAlani
           etiket="Senin müdahalen"
           placeholder="Yanlış iki testi gereksinime göre düzelttim"
-          ipucu="Neyi değiştirdin, neyi reddettin? Boş bırakılırsa kayıt pasif devretme sayılır."
+          ipucu="Neyi değiştirdin, neyi reddettin? Boş bırakılırsa kayıt pasif devretme sayılır (YZ'nin çıktısını hiç değiştirmeden olduğu gibi kabul etmek)."
           {...metin('humanIntervention')}
         />
         <MetinAlani
