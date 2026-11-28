@@ -10,11 +10,15 @@ import type { AppConfig } from "./config.js";
 import { errorHandler, sendError } from "./http/errors.js";
 import { createTeamRouter } from "./teams/teamRouter.js";
 import type { TeamService } from "./teams/teamService.js";
+import { createTaskRouter } from "./tasks/taskRouter.js";
+import type { TaskService } from "./tasks/taskService.js";
 
 export interface AppDependencies {
   config: AppConfig;
   users: UserRepository;
   teams: TeamService;
+  /** Görev uçları (UC-02); verilmezse uçlar bağlanmaz (görev kullanmayan testler). */
+  tasks?: TaskService;
   /** Yanıtları da kontrata karşı doğrula (testlerde açık; sapma 500 olarak yakalanır). */
   validateResponses?: boolean;
 }
@@ -38,6 +42,7 @@ export function createApp({
   config,
   users,
   teams,
+  tasks,
   validateResponses = false,
 }: AppDependencies) {
   const app = express();
@@ -75,6 +80,7 @@ export function createApp({
 
   app.use("/api/auth", createAuthRouter({ users, ...config }));
   app.use("/api", createTeamRouter(teams));
+  if (tasks) app.use("/api", createTaskRouter(tasks));
 
   app.use("/api", (_req, res) =>
     sendError(res, 404, "NOT_FOUND", "Kaynak bulunamadı.")
