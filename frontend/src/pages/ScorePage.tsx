@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { api, type AiRecord, type ScoreInput, type Task } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
 import { GorevBasligi } from '../components/GorevBasligi'
@@ -170,6 +170,7 @@ function puanFormuDogrula(puanlar: Partial<Puanlar>, gerekceler: Gerekceler) {
 
 export function ScorePage() {
   const { recordId = '' } = useParams()
+  const navigate = useNavigate()
   const [kayit, setKayit] = useState<AiRecord>()
   const [gorev, setGorev] = useState<Task>()
   const [yuklemeHatasi, setYuklemeHatasi] = useState<string>()
@@ -232,10 +233,22 @@ export function ScorePage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <GorevBasligi gorev={gorev} />
+      <GorevBasligi gorev={gorev} sonAdim="Puanlama" />
       <KayitOzeti kayit={kayit} />
       <SonucKarti kayit={kayit} />
-      {gonderilebilirMi(kayit) && <OnayaGonder recordId={recordId} onGonderildi={setKayit} />}
+      {gonderilebilirMi(kayit) && (
+        <OnayaGonder
+          recordId={recordId}
+          onGonderildi={() =>
+            // Karar K4A: onaya gönderince görev sayfasına bildirimle dönülür.
+            navigate(`/gorevler/${gorev.id}`, {
+              state: {
+                bildirim: 'Kayıt onaya gönderildi; ekip arkadaşının incelemesini bekliyor.',
+              },
+            })
+          }
+        />
+      )}
       <form
         noValidate
         onSubmit={gonder}

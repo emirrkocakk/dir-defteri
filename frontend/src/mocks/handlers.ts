@@ -173,6 +173,25 @@ export const handlers = [
     return gorev ? HttpResponse.json(gorev) : bulunamadi()
   }),
 
+  http.put(`${API}/tasks/:taskId/no-ai`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const gorev = erisilebilirGorev(k.id, String(params.taskId))
+    if (!gorev) return bulunamadi()
+    const rol = (db.get().ekipler[k.id] ?? []).find((e) => e.id === gorev.teamId)?.myRole
+    if (rol !== 'lead' && !(rol === 'member' && gorev.assigneeIds.includes(k.id))) {
+      return hata(403, 'FORBIDDEN', 'Atanmış üye veya lider olmalı')
+    }
+    const { noAiUsed } = (await request.json()) as { noAiUsed: boolean }
+    if (noAiUsed && db.get().kayitlar.some((r) => r.taskId === gorev.id)) {
+      return hata(409, 'TASK_HAS_RECORDS', 'Görevde YZ kaydı var')
+    }
+    gorev.noAiUsed = noAiUsed
+    db.kaydet()
+    return HttpResponse.json(gorev)
+  }),
+
   http.get(`${API}/tasks/:taskId/ai-records`, async ({ params }) => {
     await delay()
     const k = oturumdakiKullanici()

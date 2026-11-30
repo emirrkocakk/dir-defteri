@@ -27,16 +27,19 @@ describe('hataMesaji', () => {
 })
 
 describe('alanHatalari', () => {
-  it('VALIDATION_ERROR ayrıntılarını alan adına göre döndürür', () => {
+  it('VALIDATION_ERROR ayrıntılarını alan adına göre Türkçe mesajla döndürür (sunucu metni değil)', () => {
     const hata = {
       code: 'VALIDATION_ERROR' as const,
       message: 'x',
       details: [
-        { field: 'email', message: 'Geçersiz' },
-        { field: 'password', message: 'Kısa' },
+        { field: 'email', message: 'must match format "email"' },
+        { field: 'password', message: 'must NOT have fewer than 8 characters' },
       ],
     }
-    expect(alanHatalari(hata)).toEqual({ email: 'Geçersiz', password: 'Kısa' })
+    expect(alanHatalari(hata)).toEqual({
+      email: 'Bu alan geçersiz; lütfen kontrol edin.',
+      password: 'Bu alan geçersiz; lütfen kontrol edin.',
+    })
   })
 
   it('ayrıntı yoksa boş nesne döndürür', () => {

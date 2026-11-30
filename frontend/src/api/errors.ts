@@ -40,8 +40,17 @@ export function hataMesaji(hata: unknown, ozel: Partial<Record<ErrorCode, string
   return BAGLANTI_HATASI
 }
 
-/** VALIDATION_ERROR ayrıntılarını alan adına göre gruplar (ör. { email: '...' }). */
+// Sunucunun alan ayrıntısındaki `message`, doğrulama kütüphanesinin İngilizce metni olabilir
+// (ör. 'must match format "email"'). Arayüz Türkçe olmalı (NFR-08); bu yüzden kullanıcıya
+// hata koduna göre Türkçe bir alan mesajı gösterilir, sunucu metni gösterilmez.
+const ALAN_MESAJI: Partial<Record<ErrorCode, string>> = {
+  VALIDATION_ERROR: 'Bu alan geçersiz; lütfen kontrol edin.',
+  SECRET_PATTERN_DETECTED: 'Gizli anahtar olabilecek bir değer var.',
+}
+
+/** Alan bazındaki sunucu hatalarını alan adına göre Türkçe mesajla gruplar (ör. { email: '...' }). */
 export function alanHatalari(hata: unknown): Record<string, string> {
   if (!apiHatasiMi(hata) || !hata.details) return {}
-  return Object.fromEntries(hata.details.map((d) => [d.field, d.message]))
+  const mesaj = ALAN_MESAJI[hata.code] ?? MESAJLAR[hata.code]
+  return Object.fromEntries(hata.details.map((d) => [d.field, mesaj]))
 }

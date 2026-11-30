@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { api, type AiRecord, type TeamSummary } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
+import { KonumCubugu } from '../components/KonumCubugu'
 import { Dugme, MetinAlani, Uyari, Yukleniyor } from '../components/ui'
 import { aracAdi } from '../dir/araclar'
 import { BANTLAR, VETO_MESAJI } from '../dir/bantlar'
@@ -20,10 +21,12 @@ function Satir({ baslik, metin }: { baslik: string; metin?: string | null }) {
 
 function KuyrukSatiri({
   kayit,
+  gorevAdi,
   secili,
   onSec,
 }: {
   kayit: AiRecord
+  gorevAdi?: string
   secili: boolean
   onSec: () => void
 }) {
@@ -37,6 +40,7 @@ function KuyrukSatiri({
           {kayit.ownerName ?? 'Ekip üyesi'} · {kayit.purpose}
         </p>
         <p className="text-sm text-slate-600">
+          {gorevAdi && <>Görev: {gorevAdi} · </>}
           {aracAdi(kayit.tool, kayit.toolOther)}
           {s && ` · D${s.d} I${s.i} R${s.r} · skor ${s.dirPercent} · ${BANTLAR[s.band].ad}`}
         </p>
@@ -136,6 +140,8 @@ function Inceleme({ kayit, onBitti }: { kayit: AiRecord; onBitti: (k: AiRecord) 
 export function ReviewQueuePage() {
   const { teamId = '' } = useParams()
   const [ekip, setEkip] = useState<TeamSummary>()
+  // Görev adları: her satırda kaydın hangi göreve ait olduğu görünsün (Onur Özcan'ın bulgusu).
+  const [gorevAdlari, setGorevAdlari] = useState<Map<string, string>>(new Map())
   const [kuyruk, setKuyruk] = useState<AiRecord[]>()
   const [yuklemeHatasi, setYuklemeHatasi] = useState<string>()
   const [seciliId, setSeciliId] = useState<string>()
@@ -143,12 +149,15 @@ export function ReviewQueuePage() {
 
   useEffect(() => {
     async function yukle() {
-      const [ekipler, q] = await Promise.all([
+      const yol = { params: { path: { teamId } } }
+      const [ekipler, q, gorevler] = await Promise.all([
         api.GET('/teams'),
-        api.GET('/teams/{teamId}/review-queue', { params: { path: { teamId } } }),
+        api.GET('/teams/{teamId}/review-queue', yol),
+        api.GET('/teams/{teamId}/tasks', yol),
       ])
       if (!q.data) return setYuklemeHatasi(hataMesaji(q.error))
       setEkip(ekipler.data?.find((e) => e.id === teamId))
+      setGorevAdlari(new Map((gorevler.data ?? []).map((g) => [g.id, g.title])))
       setKuyruk(q.data)
     }
     yukle().catch((e: unknown) => setYuklemeHatasi(hataMesaji(e)))
@@ -168,12 +177,18 @@ export function ReviewQueuePage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Link to="/" className="text-sm text-marka-600 hover:underline">
-          ← Ana sayfa
-        </Link>
-        <h1 className="text-2xl font-semibold text-slate-900">Onay kuyruğu</h1>
-        {ekip && <p className="text-sm text-slate-600">{ekip.name}</p>}
+      <div className="flex flex-col gap-2">
+        <KonumCubugu
+          yol={[
+            { ad: 'Ekiplerim', adres: '/' },
+            ...(ekip ? [{ ad: ekip.name, adres: `/ekipler/${teamId}` }] : []),
+            { ad: 'Onay kuyruğu' },
+          ]}
+        />
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">Onay kuyruğu</h1>
+          {ekip && <p className="text-sm text-slate-600">{ekip.name}</p>}
+        </div>
       </div>
       {bildirim && <Uyari tur="basari">{bildirim}</Uyari>}
       {kuyruk.length === 0 ? (
@@ -189,6 +204,7 @@ export function ReviewQueuePage() {
             <KuyrukSatiri
               key={k.id}
               kayit={k}
+              gorevAdi={gorevAdlari.get(k.taskId)}
               secili={k.id === seciliId}
               onSec={() => {
                 setBildirim(undefined)

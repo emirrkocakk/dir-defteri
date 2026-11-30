@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { api, type AiRecord, type Phase, type Task, type Team } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
 import { KonumCubugu } from '../components/KonumCubugu'
-import { Uyari, Yukleniyor } from '../components/ui'
+import { Dugme, Uyari, Yukleniyor } from '../components/ui'
 import { aracAdi } from '../dir/araclar'
 import { BANTLAR } from '../dir/bantlar'
 import { DURUMLAR } from '../dir/durumlar'
@@ -140,9 +140,102 @@ function kayitEkleyebilirMi({ gorev, ekip }: Veri, benimId?: string): boolean {
   return ekip.members.find((m) => m.userId === benimId)?.role !== 'evaluator'
 }
 
+/** "YZ kullanılmadı" işaretini koyar ya da kaldırır: göreve atanan üye veya lider (FR-06). */
+function yzKullanilmadiYetkisi({ gorev, ekip, kayitlar }: Veri, benimId?: string): boolean {
+  if (!benimId) return false
+  const rol = ekip.members.find((m) => m.userId === benimId)?.role
+  const yetkili = rol === 'lead' || (rol === 'member' && gorev.assigneeIds.includes(benimId))
+  // Kaydı olan görev işaretlenemez (R-15, 409 TASK_HAS_RECORDS); işaret kaldırmak her zaman olur.
+  return yetkili && (gorev.noAiUsed || kayitlar.length === 0)
+}
+
+function YzKullanilmadiDugmesi({
+  gorev,
+  onDegisti,
+}: {
+  gorev: Task
+  onDegisti: (t: Task) => void
+}) {
+  const [hata, setHata] = useState<string>()
+  const [gonderiliyor, setGonderiliyor] = useState(false)
+
+  async function degistir() {
+    setGonderiliyor(true)
+    setHata(undefined)
+    try {
+      const { data, error } = await api.PUT('/tasks/{taskId}/no-ai', {
+        params: { path: { taskId: gorev.id } },
+        body: { noAiUsed: !gorev.noAiUsed },
+      })
+      if (data) onDegisti(data)
+      else setHata(hataMesaji(error))
+    } catch (e) {
+      setHata(hataMesaji(e))
+    } finally {
+      setGonderiliyor(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Dugme
+        type="button"
+        gorunum="ikincil"
+        onClick={() => void degistir()}
+        yukleniyor={gonderiliyor}
+      >
+        {gorev.noAiUsed ? 'İşareti kaldır' : 'YZ kullanılmadı'}
+      </Dugme>
+      {hata && <p className="text-sm text-red-600">{hata}</p>}
+    </div>
+  )
+}
+
+/** Konum çubuğu, görev bilgisi ve görev düğmeleri (karmaşıklık ≤ 10 için ayrı bileşen). */
+function GorevUstu({
+  veri,
+  benimId,
+  onGorevDegisti,
+}: {
+  veri: Veri
+  benimId?: string
+  onGorevDegisti: (t: Task) => void
+}) {
+  const { gorev, ekip } = veri
+  return (
+    <div className="flex flex-col gap-2">
+      <KonumCubugu
+        yol={[
+          { ad: 'Ekiplerim', adres: '/' },
+          { ad: ekip.name, adres: `/ekipler/${ekip.id}` },
+          { ad: gorev.title },
+        ]}
+      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <GorevBilgisi veri={veri} benimId={benimId} />
+        <div className="flex shrink-0 flex-wrap items-start gap-2">
+          {yzKullanilmadiYetkisi(veri, benimId) && (
+            <YzKullanilmadiDugmesi gorev={gorev} onDegisti={onGorevDegisti} />
+          )}
+          {kayitEkleyebilirMi(veri, benimId) && (
+            <Link
+              to={`/gorevler/${gorev.id}/kayit/yeni`}
+              className="inline-flex items-center rounded-lg bg-marka-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-marka-700"
+            >
+              + YZ kaydı ekle
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function TaskPage() {
   const { taskId = '' } = useParams()
   const { user } = useAuth()
+  // K4A: onaya gönderdikten sonra buraya "onaya gönderildi" bildirimiyle dönülür.
+  const bildirim = (useLocation().state as { bildirim?: string } | null)?.bildirim
   const [veri, setVeri] = useState<Veri>()
   const [hata, setHata] = useState<string>()
 
@@ -155,32 +248,15 @@ export function TaskPage() {
   if (hata) return <Uyari>{hata}</Uyari>
   if (!veri) return <Yukleniyor />
 
-  const { gorev, ekip } = veri
-  const ekleyebilir = kayitEkleyebilirMi(veri, user?.id)
-
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <KonumCubugu
-          yol={[
-            { ad: 'Ekiplerim', adres: '/' },
-            { ad: ekip.name, adres: `/ekipler/${ekip.id}` },
-            { ad: gorev.title },
-          ]}
-        />
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <GorevBilgisi veri={veri} benimId={user?.id} />
-          {ekleyebilir && (
-            <Link
-              to={`/gorevler/${gorev.id}/kayit/yeni`}
-              className="inline-flex shrink-0 items-center rounded-lg bg-marka-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-marka-700"
-            >
-              + YZ kaydı ekle
-            </Link>
-          )}
-        </div>
-      </div>
-      {gorev.noAiUsed && (
+      <GorevUstu
+        veri={veri}
+        benimId={user?.id}
+        onGorevDegisti={(t) => setVeri({ ...veri, gorev: t })}
+      />
+      {bildirim && <Uyari tur="basari">{bildirim}</Uyari>}
+      {veri.gorev.noAiUsed && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
           Bu görev "YZ kullanılmadı" olarak işaretli; DIR sonucu uygulanmaz ve kayıt eklenemez.
         </p>

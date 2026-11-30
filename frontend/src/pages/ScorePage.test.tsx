@@ -123,15 +123,32 @@ describe('Puanlama sayfası', () => {
     expect(screen.queryByRole('button', { name: 'Onaya gönder' })).not.toBeInTheDocument()
   })
 
-  it('puanlanınca onaya gönderilebilir; durum "Onay bekliyor" olur', async () => {
+  it('onaya gönderince görev sayfasına bildirimle döner; kayıt "Onay bekliyor" (K4A)', async () => {
     const k = kayitEkle()
     const { user } = uygulamayiAc(`/kayitlar/${k.id}/puanla`)
     await puanla(user, 4, 4, 4)
     await user.click(await screen.findByRole('button', { name: 'Onaya gönder' }))
-    expect(await screen.findByText('Onay bekliyor')).toBeInTheDocument()
-    expect(screen.getByText('Ekip arkadaşının incelemesini bekliyor.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Onaya gönder' })).not.toBeInTheDocument()
+    expect(
+      await screen.findByText('Kayıt onaya gönderildi; ekip arkadaşının incelemesini bekliyor.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: DEMO_GOREV.title })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'YZ kayıtları' })).toHaveTextContent('Onay bekliyor')
     expect(benimKayitlarim()[0].status).toBe('pending_review')
+  })
+
+  it('konum çubuğu ekip ve göreve geri götürür', async () => {
+    const k = kayitEkle()
+    uygulamayiAc(`/kayitlar/${k.id}/puanla`)
+    const konum = await screen.findByRole('navigation', { name: 'Konum' })
+    expect(await within(konum).findByRole('link', { name: 'Kalite Kaşifleri' })).toHaveAttribute(
+      'href',
+      `/ekipler/${DEMO_GOREV.teamId}`,
+    )
+    expect(within(konum).getByRole('link', { name: DEMO_GOREV.title })).toHaveAttribute(
+      'href',
+      `/gorevler/${DEMO_GOREV.id}`,
+    )
+    expect(within(konum).getByText('Puanlama')).toHaveAttribute('aria-current', 'page')
   })
 
   it('düzeltme istenen kayıtta açıklamayı gösterir ve yeniden gönderilebilir', async () => {

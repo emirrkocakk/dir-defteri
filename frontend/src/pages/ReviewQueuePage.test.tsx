@@ -36,6 +36,7 @@ describe('Onay kuyruğu', () => {
     expect(within(liste).getAllByRole('listitem')).toHaveLength(1)
     expect(liste).toHaveTextContent(`${EKIP_ARKADASI.name} · ${BEKLEYEN_KAYIT.purpose}`)
     expect(liste).toHaveTextContent('skor 51 · Bant 3 · Etkin ve dengeli')
+    expect(liste).toHaveTextContent('Görev: Kayıt formu tasarımı')
     expect(screen.queryByText(/Benim kaydım/)).not.toBeInTheDocument()
   })
 

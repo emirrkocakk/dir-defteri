@@ -95,6 +95,24 @@ describe('Görev sayfası', () => {
     expect(screen.queryByRole('link', { name: '+ YZ kaydı ekle' })).not.toBeInTheDocument()
   })
 
+  it('kaydı olmayan görevi "YZ kullanılmadı" yapar ve işareti geri alır (FR-06)', async () => {
+    const { user } = uygulamayiAc(`/gorevler/${DEMO_GOREV.id}`)
+    await user.click(await screen.findByRole('button', { name: 'YZ kullanılmadı' }))
+    expect(
+      await screen.findByText(/"YZ kullanılmadı" olarak işaretli; DIR sonucu uygulanmaz/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '+ YZ kaydı ekle' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'İşareti kaldır' }))
+    expect(await screen.findByRole('link', { name: '+ YZ kaydı ekle' })).toBeInTheDocument()
+  })
+
+  it('kaydı olan görevde "YZ kullanılmadı" düğmesi çıkmaz (R-15)', async () => {
+    benimKaydim()
+    uygulamayiAc(`/gorevler/${DEMO_GOREV.id}`)
+    await screen.findByRole('list', { name: 'YZ kayıtları' })
+    expect(screen.queryByRole('button', { name: 'YZ kullanılmadı' })).not.toBeInTheDocument()
+  })
+
   it('üyesi olunmayan ekibin görevinde "bulunamadı" gösterir', async () => {
     uygulamayiAc('/gorevler/00000000-0000-4000-8000-000000000000')
     expect(await screen.findByRole('alert')).toHaveTextContent('Aradığınız kayıt bulunamadı.')

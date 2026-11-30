@@ -113,7 +113,7 @@ export function RecordFormPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <GorevBasligi gorev={gorev} />
+      <GorevBasligi gorev={gorev} sonAdim="Yeni YZ kaydı" />
       <form
         noValidate
         onSubmit={gonder}
@@ -167,7 +167,7 @@ export function RecordFormPage() {
         )}
         <div className="flex justify-end gap-3">
           <Link
-            to="/"
+            to={`/gorevler/${taskId}`}
             className="inline-flex items-center rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
           >
             Vazgeç

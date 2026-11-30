@@ -176,7 +176,7 @@ describe('Kayıt ekranı', () => {
           {
             code: 'VALIDATION_ERROR',
             message: 'Doğrulama hatası',
-            details: [{ field: 'email', message: 'Bu alan adı kabul edilmiyor' }],
+            details: [{ field: 'email', message: 'must match format "email"' }],
           },
           { status: 422 },
         ),
@@ -184,7 +184,8 @@ describe('Kayıt ekranı', () => {
     )
     const { user } = uygulamayiAc('/kayit')
     await formuDoldur(user, { ad: 'Ece Kaya', email: 'ece@ornek.edu.tr', parola: '12345678' })
-    expect(await screen.findByText('Bu alan adı kabul edilmiyor')).toBeInTheDocument()
+    expect(await screen.findByText('Bu alan geçersiz; lütfen kontrol edin.')).toBeInTheDocument()
+    expect(screen.queryByText(/must match format/)).not.toBeInTheDocument()
     expect(screen.getByLabelText('E-posta')).toHaveAttribute('aria-invalid', 'true')
   })
 })
