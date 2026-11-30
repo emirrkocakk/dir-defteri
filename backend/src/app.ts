@@ -12,6 +12,8 @@ import { createTeamRouter } from "./teams/teamRouter.js";
 import type { TeamService } from "./teams/teamService.js";
 import { createTaskRouter } from "./tasks/taskRouter.js";
 import type { TaskService } from "./tasks/taskService.js";
+import { createAiRecordRouter } from "./records/recordRouter.js";
+import type { AiRecordService } from "./records/recordService.js";
 
 export interface AppDependencies {
   config: AppConfig;
@@ -19,6 +21,8 @@ export interface AppDependencies {
   teams: TeamService;
   /** Görev uçları (UC-02); verilmezse uçlar bağlanmaz (görev kullanmayan testler). */
   tasks?: TaskService;
+  /** YZ kayıtları ve DIR puanlama uçları (UC-03/04). */
+  records?: AiRecordService;
   /** Yanıtları da kontrata karşı doğrula (testlerde açık; sapma 500 olarak yakalanır). */
   validateResponses?: boolean;
 }
@@ -43,6 +47,7 @@ export function createApp({
   users,
   teams,
   tasks,
+  records,
   validateResponses = false,
 }: AppDependencies) {
   const app = express();
@@ -81,6 +86,7 @@ export function createApp({
   app.use("/api/auth", createAuthRouter({ users, ...config }));
   app.use("/api", createTeamRouter(teams));
   if (tasks) app.use("/api", createTaskRouter(tasks));
+  if (records) app.use("/api", createAiRecordRouter(records));
 
   app.use("/api", (_req, res) =>
     sendError(res, 404, "NOT_FOUND", "Kaynak bulunamadı.")
