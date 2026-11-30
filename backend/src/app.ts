@@ -14,6 +14,8 @@ import { createTaskRouter } from "./tasks/taskRouter.js";
 import type { TaskService } from "./tasks/taskService.js";
 import { createAiRecordRouter } from "./records/recordRouter.js";
 import type { AiRecordService } from "./records/recordService.js";
+import { createDeclarationRouter } from "./declarations/declarationRouter.js";
+import type { DeclarationService } from "./declarations/declarationService.js";
 
 export interface AppDependencies {
   config: AppConfig;
@@ -23,6 +25,8 @@ export interface AppDependencies {
   tasks?: TaskService;
   /** YZ kayıtları ve DIR puanlama uçları (UC-03/04). */
   records?: AiRecordService;
+  /** DIR beyanı dışa aktarma uçları (UC-06). */
+  declarations?: DeclarationService;
   /** Yanıtları da kontrata karşı doğrula (testlerde açık; sapma 500 olarak yakalanır). */
   validateResponses?: boolean;
 }
@@ -48,6 +52,7 @@ export function createApp({
   teams,
   tasks,
   records,
+  declarations,
   validateResponses = false,
 }: AppDependencies) {
   const app = express();
@@ -87,6 +92,7 @@ export function createApp({
   app.use("/api", createTeamRouter(teams));
   if (tasks) app.use("/api", createTaskRouter(tasks));
   if (records) app.use("/api", createAiRecordRouter(records));
+  if (declarations) app.use("/api", createDeclarationRouter(declarations));
 
   app.use("/api", (_req, res) =>
     sendError(res, 404, "NOT_FOUND", "Kaynak bulunamadı.")
