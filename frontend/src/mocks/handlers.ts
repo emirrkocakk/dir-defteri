@@ -111,6 +111,34 @@ export const handlers = [
     return ekip ? HttpResponse.json(ekip) : bulunamadi()
   }),
 
+  http.get(`${API}/teams/:teamId/phases`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    if (!ekipAyrintisi(k.id, String(params.teamId))) return bulunamadi()
+    const fazlar = db.get().fazlar.filter((f) => f.teamId === params.teamId)
+    return HttpResponse.json([...fazlar].sort((a, b) => a.number - b.number))
+  }),
+
+  http.get(`${API}/teams/:teamId/tasks`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    if (!ekipAyrintisi(k.id, String(params.teamId))) return bulunamadi()
+    const url = new URL(request.url)
+    const fazId = url.searchParams.get('phaseId')
+    const atanmamis = url.searchParams.get('unassigned') === 'true'
+    const gorevler = db
+      .get()
+      .gorevler.filter(
+        (g) =>
+          g.teamId === params.teamId &&
+          (!fazId || g.phaseId === fazId) &&
+          (!atanmamis || g.assigneeIds.length === 0),
+      )
+    return HttpResponse.json(gorevler)
+  }),
+
   http.get(`${API}/tasks/:taskId`, async ({ params }) => {
     await delay()
     const k = oturumdakiKullanici()

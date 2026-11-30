@@ -50,6 +50,45 @@ describe('Ekip sayfası', () => {
     expect(await screen.findByRole('heading', { name: /Hoş geldin/ })).toBeInTheDocument()
   })
 
+  it('görevleri faz başlığı altında, rozetleriyle listeler (K1A)', async () => {
+    uygulamayiAc(`/ekipler/${EKIP}`)
+    const faz = await screen.findByRole('region', { name: /Faz 3 · Mimari ve kodlama/ })
+    const satirlar = within(faz).getAllByRole('link')
+    expect(satirlar).toHaveLength(3)
+    expect(within(faz).getByRole('link', { name: /Giriş ekranı testleri/ })).toHaveTextContent(
+      'Yüksek riskli',
+    )
+    expect(within(faz).getByRole('link', { name: /ADR yazımı/ })).toHaveTextContent(
+      'YZ kullanılmadı',
+    )
+  })
+
+  it('sana atanan görevde "Sana atandı", diğerlerinde atanan kişiyi gösterir (K2A)', async () => {
+    uygulamayiAc(`/ekipler/${EKIP}`)
+    const benim = await screen.findByRole('link', { name: /Giriş ekranı testleri/ })
+    expect(benim).toHaveTextContent('Sana atandı')
+    const arkadasin = screen.getByRole('link', { name: /Kayıt formu tasarımı/ })
+    expect(arkadasin).toHaveTextContent(EKIP_ARKADASI.name)
+    expect(arkadasin).not.toHaveTextContent('Sana atandı')
+  })
+
+  it('"Yalnız benim görevlerim" seçilince yalnız sana atananlar kalır', async () => {
+    const { user } = uygulamayiAc(`/ekipler/${EKIP}`)
+    await screen.findByRole('link', { name: /Kayıt formu tasarımı/ })
+    await user.click(screen.getByRole('checkbox', { name: 'Yalnız benim görevlerim' }))
+    expect(screen.getByRole('link', { name: /Giriş ekranı testleri/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Kayıt formu tasarımı/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /ADR yazımı/ })).not.toBeInTheDocument()
+  })
+
+  it('görev satırı görev sayfasına gider', async () => {
+    uygulamayiAc(`/ekipler/${EKIP}`)
+    expect(await screen.findByRole('link', { name: /Giriş ekranı testleri/ })).toHaveAttribute(
+      'href',
+      `/gorevler/${DEMO_GOREV.id}`,
+    )
+  })
+
   it('üyesi olunmayan ekipte "bulunamadı" gösterir', async () => {
     uygulamayiAc('/ekipler/00000000-0000-4000-8000-000000000000')
     expect(await screen.findByRole('alert')).toHaveTextContent('Aradığınız kayıt bulunamadı.')

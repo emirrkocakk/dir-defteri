@@ -3,12 +3,13 @@ import { Link, useParams } from 'react-router'
 import { api, type Team } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
+import { EkipGorevleri } from '../components/EkipGorevleri'
 import { KonumCubugu } from '../components/KonumCubugu'
 import { Uyari, Yukleniyor } from '../components/ui'
 import { ROL } from '../dir/roller'
 
 // UC-01 / UC-02: ekip sayfası (ekran haritası, Onur Özcan). Ekip bilgisi, üyeler, "ekip eksik"
-// uyarısı ve onay kuyruğu bağlantısı. Görevler bir sonraki parçada eklenecek.
+// uyarısı, onay kuyruğu bağlantısı ve faz faz görevler.
 
 type Uye = Team['members'][number]
 
@@ -99,6 +100,12 @@ export function TeamPage() {
           Üyeler
         </h2>
         <UyeListesi uyeler={ekip.members} benimId={user?.id} />
+      </section>
+      <section aria-labelledby="gorevler-baslik" className="flex flex-col gap-3">
+        <h2 id="gorevler-baslik" className="text-lg font-semibold text-slate-900">
+          Görevler
+        </h2>
+        <EkipGorevleri ekip={ekip} benimId={user?.id} />
       </section>
     </div>
   )

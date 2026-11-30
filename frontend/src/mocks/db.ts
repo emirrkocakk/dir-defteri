@@ -1,4 +1,4 @@
-import type { AiRecord, Task, TeamSummary, User } from '../api/client'
+import type { AiRecord, Phase, Task, TeamSummary, User } from '../api/client'
 
 // Yalnız geliştirme ve test için sahte veri. Tüm kişiler ve adresler uydurmadır;
 // gerçek kişisel veri eklemeyin (CONTRIBUTING.md → Yapılmaması gerekenler).
@@ -11,6 +11,7 @@ interface MockDurum {
   kullanicilar: MockKullanici[]
   /** Kullanıcı kimliği → üyesi olduğu ekipler */
   ekipler: Record<string, TeamSummary[]>
+  fazlar: Phase[]
   gorevler: Task[]
   kayitlar: AiRecord[]
   /** Oturumdaki kullanıcının kimliği; gerçek API'de bu httpOnly çerezdeki JWT'dir. */
@@ -51,6 +52,16 @@ export const EKIP_ARKADASI = {
   parola: 'Parola123',
 } satisfies MockKullanici
 
+/** Demo ekibinin fazı; görevler ekip sayfasında bu başlık altında gruplanır. */
+export const DEMO_FAZ = {
+  id: DEMO_GOREV.phaseId,
+  teamId: KALITE_EKIBI,
+  number: 3,
+  name: 'Mimari ve kodlama',
+  startDate: '2026-11-23',
+  endDate: '2026-11-26',
+} satisfies Phase
+
 const ARKADAS_GOREVI = {
   id: '3f6a8c1d-2b4e-4f70-9a1b-5c6d7e8f9002',
   teamId: KALITE_EKIBI,
@@ -58,6 +69,19 @@ const ARKADAS_GOREVI = {
   title: 'Kayıt formu tasarımı',
   highRisk: false,
   noAiUsed: false,
+  assigneeIds: [EKIP_ARKADASI.id],
+  warnings: [],
+} satisfies Task
+
+/** YZ kullanılmadı işaretli görev; rozet ve "kayıt eklenemez" durumu için. */
+const YZSIZ_GOREV = {
+  id: '3f6a8c1d-2b4e-4f70-9a1b-5c6d7e8f9003',
+  teamId: KALITE_EKIBI,
+  phaseId: DEMO_GOREV.phaseId,
+  title: 'ADR yazımı',
+  dueDate: '2026-11-24',
+  highRisk: false,
+  noAiUsed: true,
   assigneeIds: [EKIP_ARKADASI.id],
   warnings: [],
 } satisfies Task
@@ -125,7 +149,8 @@ function baslangic(): MockDurum {
         },
       ],
     },
-    gorevler: [kopya(DEMO_GOREV), kopya(ARKADAS_GOREVI)],
+    fazlar: [kopya(DEMO_FAZ)],
+    gorevler: [kopya(DEMO_GOREV), kopya(ARKADAS_GOREVI), kopya(YZSIZ_GOREV)],
     kayitlar: [kopya(BEKLEYEN_KAYIT)],
     oturum: null,
     hataliDenemeler: {},
@@ -135,7 +160,7 @@ function baslangic(): MockDurum {
 // Tarayıcıdaki mock modunda sayfa yenilense de sahte oturum kaybolmasın diye durum
 // sessionStorage'da tutulur. Bu yalnız MSW'nin kendi sahte veritabanıdır; uygulama kodu
 // hiçbir oturum bilgisini tarayıcı depolamasına yazmaz.
-const ANAHTAR = 'dir-defteri-mock-db-v4'
+const ANAHTAR = 'dir-defteri-mock-db-v5'
 const kalici = import.meta.env.MODE === 'mock' && typeof sessionStorage !== 'undefined'
 
 function yukle(): MockDurum {
