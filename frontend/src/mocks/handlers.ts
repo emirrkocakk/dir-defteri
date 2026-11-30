@@ -173,6 +173,20 @@ export const handlers = [
     return gorev ? HttpResponse.json(gorev) : bulunamadi()
   }),
 
+  http.get(`${API}/tasks/:taskId/ai-records`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const gorev = erisilebilirGorev(k.id, String(params.taskId))
+    if (!gorev) return bulunamadi()
+    // Ekipteki herkes görevin bütün kayıtlarını görür (kontrat: listTaskRecords).
+    const kayitlar = db
+      .get()
+      .kayitlar.filter((r) => r.taskId === gorev.id)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    return HttpResponse.json(kayitlar)
+  }),
+
   http.post(`${API}/tasks/:taskId/ai-records`, async ({ params, request }) => {
     await delay()
     const k = oturumdakiKullanici()
