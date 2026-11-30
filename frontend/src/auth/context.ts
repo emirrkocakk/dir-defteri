@@ -8,6 +8,8 @@ export interface AuthState {
   user: User | null | undefined
   /** Oturum, kullanım sırasında süresi dolduğu için kapandıysa true (Karar 3A) */
   oturumDoldu: boolean
+  /** Kullanıcı "Çıkış yap" ile kendisi çıktıysa true; kaldığı sayfa sonraki girişe taşınmaz */
+  cikisYapti: boolean
   login: (giris: LoginRequest) => Promise<IslemSonucu>
   register: (kayit: RegisterRequest) => Promise<IslemSonucu>
   logout: () => Promise<void>

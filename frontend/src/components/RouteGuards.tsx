@@ -4,13 +4,17 @@ import { Yukleniyor as OrtakYukleniyor } from './ui'
 
 const Yukleniyor = () => <OrtakYukleniyor tamEkran />
 
-/** Oturum yoksa giriş sayfasına yönlendirir, girişten sonra geri döner. */
+/**
+ * Oturum yoksa giriş sayfasına yönlendirir, girişten sonra geri döner. İsteyerek çıkış yapıldıysa
+ * kaldığı sayfa taşınmaz; aksi halde başka hesapla giren kişi öncekinin sayfasına düşer.
+ */
 export function RequireAuth() {
-  const { user, oturumDoldu } = useAuth()
+  const { user, oturumDoldu, cikisYapti } = useAuth()
   const location = useLocation()
   if (user === undefined) return <Yukleniyor />
   if (!user) {
-    return <Navigate to="/giris" replace state={{ from: location.pathname, oturumDoldu }} />
+    const from = cikisYapti ? undefined : location.pathname
+    return <Navigate to="/giris" replace state={{ from, oturumDoldu }} />
   }
   return <Outlet />
 }
