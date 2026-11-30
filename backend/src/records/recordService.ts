@@ -81,10 +81,7 @@ export interface AiRecordService {
     userId: string,
     taskId: string
   ): Promise<AiRecordDetails[] | null>;
-  getRecord(
-    userId: string,
-    recordId: string
-  ): Promise<AiRecordDetails | null>;
+  getRecord(userId: string, recordId: string): Promise<AiRecordDetails | null>;
   updateRecord(
     userId: string,
     recordId: string,
@@ -163,12 +160,7 @@ interface RecordRow {
 type ScoreRow = Omit<AiRecordScore, "band">;
 
 type JsonValue =
-  | null
-  | boolean
-  | number
-  | string
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 type AuditChanges = Record<string, { from: JsonValue; to: JsonValue }>;
 
 interface TaskRow {
@@ -178,8 +170,7 @@ interface TaskRow {
   noAiUsed: boolean;
 }
 
-const NOT_FOUND = () =>
-  new HttpError(404, "NOT_FOUND", "Kaynak bulunamadı.");
+const NOT_FOUND = () => new HttpError(404, "NOT_FOUND", "Kaynak bulunamadı.");
 
 const SECRET_PATTERNS = [
   /\bsk-[A-Za-z0-9_-]{8,}\b/,
@@ -213,7 +204,9 @@ function isRecordWarning(value: string): value is RecordWarning {
 function warningsOf(values: string[]): RecordWarning[] {
   return values.map((value) => {
     if (!isRecordWarning(value))
-      throw new Error(`Veritabanından bilinmeyen kayıt uyarısı döndü: ${value}`);
+      throw new Error(
+        `Veritabanından bilinmeyen kayıt uyarısı döndü: ${value}`
+      );
     return value;
   });
 }
@@ -359,7 +352,12 @@ function buildUpdatePlan(record: RecordRow, input: UpdateAiRecordInput) {
     ...next,
     status,
   };
-  return { data, changes: auditChanges(before, after), hasSecret, resetsApproval };
+  return {
+    data,
+    changes: auditChanges(before, after),
+    hasSecret,
+    resetsApproval,
+  };
 }
 
 export function createPrismaAiRecordService(db: Db): AiRecordService {
@@ -469,7 +467,10 @@ export function createPrismaAiRecordService(db: Db): AiRecordService {
     return record;
   }
 
-  async function writableTask(userId: string, taskId: string): Promise<TaskRow> {
+  async function writableTask(
+    userId: string,
+    taskId: string
+  ): Promise<TaskRow> {
     const task = await findTask(taskId);
     if (!task) throw NOT_FOUND();
     const role = await roleIn(userId, task.teamId);
@@ -487,9 +488,34 @@ export function createPrismaAiRecordService(db: Db): AiRecordService {
       throw new HttpError(
         409,
         "TASK_MARKED_NO_AI",
-        'YZ kullanılmadı olarak işaretlenen göreve YZ kaydı eklenemez.'
+        "YZ kullanılmadı olarak işaretlenen göreve YZ kaydı eklenemez."
       );
     return task;
+  }
+
+  /**
+   * FR-16: puanlanmış kayda sonradan gizli anahtar eklenip uyarı onaylanırsa gizlilik
+   * vetosu kayıtlı puana da uygulanır (D = 1, DIR% = 0). Puan yoksa veya veto zaten
+   * açıksa yeniden hesaplanacak bir şey yoktur.
+   */
+  async function privacyRescore(record: RecordRow, privacyVeto: boolean) {
+    if (!privacyVeto || record.privacyVeto) return null;
+    const [stored, task] = await Promise.all([
+      db.orm.public.Score.select("d", "i", "r")
+        .where({ recordId: record.id })
+        .first(),
+      findTask(record.taskId),
+    ]);
+    if (!stored || !task) return null;
+    const result = calculateDirScore({
+      d: stored.d,
+      i: stored.i,
+      r: stored.r,
+      highRisk: task.highRisk,
+      noAiUsed: task.noAiUsed,
+      privacyVeto: true,
+    });
+    return result.applicable ? { previousD: stored.d, result } : null;
   }
 
   async function writeAudit(
@@ -541,8 +567,7 @@ export function createPrismaAiRecordService(db: Db): AiRecordService {
 
       const hasSecret = secretFields.length > 0;
       const warnings: RecordWarning[] = [];
-      if (!input.humanIntervention.trim())
-        warnings.push("PASSIVE_DELEGATION");
+      if (!input.humanIntervention.trim()) warnings.push("PASSIVE_DELEGATION");
       if (hasSecret) warnings.push("SECRET_PATTERN");
 
       const recordId = await db.transaction(async (tx) => {
@@ -613,8 +638,31 @@ export function createPrismaAiRecordService(db: Db): AiRecordService {
           }))
         );
 
+      const rescore = await privacyRescore(record, plan.data.privacyVeto);
+      if (rescore) {
+        const warnings = new Set(plan.data.warnings);
+        warnings.delete("VETO_LOW_REVIEW");
+        for (const warning of rescore.result.warnings) warnings.add(warning);
+        plan.data.warnings = [...warnings];
+      }
+
       await db.transaction(async (tx) => {
         await tx.orm.public.AiRecord.where({ id: record.id }).update(plan.data);
+        if (rescore) {
+          const { result } = rescore;
+          await tx.orm.public.Score.where({ recordId: record.id }).update({
+            d: result.d,
+            dirPercent: result.dirPercent,
+            vetoed: result.vetoed,
+          });
+          await writeAudit(tx, {
+            teamId: record.teamId,
+            recordId: record.id,
+            actorId: userId,
+            action: "scored",
+            changes: { d: { from: rescore.previousD, to: result.d } },
+          });
+        }
         await writeAudit(tx, {
           teamId: record.teamId,
           recordId: record.id,
@@ -655,7 +703,7 @@ export function createPrismaAiRecordService(db: Db): AiRecordService {
         throw new HttpError(
           409,
           "TASK_MARKED_NO_AI",
-          'YZ kullanılmadı olarak işaretlenen göreve puan verilemez.'
+          "YZ kullanılmadı olarak işaretlenen göreve puan verilemez."
         );
 
       const previousScore = await db.orm.public.Score.select(...SCORE_FIELDS)

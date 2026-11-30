@@ -131,6 +131,11 @@ describe.runIf(TEST_DATABASE_URL)("YZ kayıt uçları (test DB)", () => {
       .send({ purpose: "Araç alanı eksik" })
       .expect(422);
     expect(invalid.body.code).toBe("VALIDATION_ERROR");
+    const empty = await request(app)
+      .get(`/api/tasks/${ctx.taskId}/ai-records`)
+      .set("Cookie", cookieFor(ctx.member.id))
+      .expect(200);
+    expect(empty.body).toEqual([]);
 
     const created = await createRecord(ctx);
     expect(created.body).toMatchObject({
@@ -241,6 +246,61 @@ describe.runIf(TEST_DATABASE_URL)("YZ kayıt uçları (test DB)", () => {
     expect(scored.body.warnings).toContain("VETO_PRIVACY");
   });
 
+  it("FR-16: puanlandıktan sonra onaylanarak eklenen gizli anahtar kayıtlı puanı veto eder", async () => {
+    const ctx = await createContext("Sonradan gizlilik ekibi");
+    const created = await createRecord(ctx);
+    const scored = await request(app)
+      .put(`/api/ai-records/${created.body.id}/score`)
+      .set("Cookie", cookieFor(ctx.member.id))
+      .send({
+        d: 5,
+        i: 4,
+        r: 5,
+        dReason: "Bağlam incelendi",
+        iReason: "Yönlendirme yapıldı",
+        rReason: "Çıktı test edildi",
+      })
+      .expect(200);
+    // 5 × 4 × 5 × 0,8 = 80 → bant 61–100
+    expect(scored.body.score).toMatchObject({
+      dirPercent: 80,
+      band: "61-100",
+      vetoed: false,
+    });
+
+    const patched = await request(app)
+      .patch(`/api/ai-records/${created.body.id}`)
+      .set("Cookie", cookieFor(ctx.member.id))
+      .send({
+        prompt: "Use sk-1234567890abcdef to authenticate",
+        acknowledgeSecretWarning: true,
+      })
+      .expect(200);
+    // Gizlilik vetosu: D = 1 kabul edilir, veto nedeniyle DIR% = 0 → bant 0–10
+    expect(patched.body.score).toMatchObject({
+      d: 1,
+      i: 4,
+      r: 5,
+      dirPercent: 0,
+      band: "0-10",
+      vetoed: true,
+    });
+    expect(patched.body.warnings).toEqual(
+      expect.arrayContaining(["SECRET_PATTERN", "VETO_PRIVACY"])
+    );
+
+    const stored = await db.orm.public.Score.select("d", "dirPercent", "vetoed")
+      .where({ recordId: created.body.id })
+      .first();
+    expect(stored).toMatchObject({ d: 1, dirPercent: 0, vetoed: true });
+    const history = await db.orm.public.AuditLog.select("action")
+      .where({ recordId: created.body.id })
+      .all();
+    expect(history.filter((entry) => entry.action === "scored")).toHaveLength(
+      2
+    );
+  });
+
   it("yüksek riskte R<4 puanlamayı veto eder; başka üye puanlayamaz", async () => {
     const ctx = await createContext("Yüksek risk ekibi", true);
     const created = await createRecord(ctx);
@@ -321,6 +381,14 @@ describe.runIf(TEST_DATABASE_URL)("YZ kayıt uçları (test DB)", () => {
       .send({ decision: "approve" })
       .expect(403);
     expect(selfReview.body.code).toBe("SELF_REVIEW_FORBIDDEN");
+    const stillPending = await request(app)
+      .get(`/api/ai-records/${created.body.id}`)
+      .set("Cookie", cookieFor(ctx.member.id))
+      .expect(200);
+    expect(stillPending.body).toMatchObject({
+      status: "pending_review",
+      reviewerId: null,
+    });
 
     const ownQueue = await request(app)
       .get(`/api/teams/${ctx.teamId}/review-queue`)
@@ -331,9 +399,9 @@ describe.runIf(TEST_DATABASE_URL)("YZ kayıt uçları (test DB)", () => {
       .get(`/api/teams/${ctx.teamId}/review-queue`)
       .set("Cookie", cookieFor(ctx.otherMember.id))
       .expect(200);
-    expect(reviewerQueue.body.map((record: { id: string }) => record.id)).toEqual([
-      created.body.id,
-    ]);
+    expect(
+      reviewerQueue.body.map((record: { id: string }) => record.id)
+    ).toEqual([created.body.id]);
 
     const requested = await request(app)
       .post(`/api/ai-records/${created.body.id}/review`)
