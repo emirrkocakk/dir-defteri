@@ -109,6 +109,27 @@ export function Secim({ etiket, secenekler, ...select }: SecimProps) {
   )
 }
 
+/**
+ * Sayfa yüklenirken gösterilir; içerik alanının ortasında durur, telefon genişliğinde de ortalı
+ * kalır (Onur Özcan'ın isteği). tamEkran: oturum sorgulanırken bütün ekranın ortası.
+ */
+export function Yukleniyor({ tamEkran = false }: { tamEkran?: boolean }) {
+  return (
+    <div
+      role="status"
+      className={`flex w-full flex-col items-center justify-center gap-3 text-sm text-slate-500 ${
+        tamEkran ? 'min-h-dvh' : 'min-h-[50vh]'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className="size-6 animate-spin rounded-full border-2 border-slate-300 border-t-marka-600"
+      />
+      Yükleniyor…
+    </div>
+  )
+}
+
 interface DugmeProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   yukleniyor?: boolean
   gorunum?: 'ana' | 'ikincil'

@@ -3,7 +3,7 @@ import { useParams } from 'react-router'
 import { api, type AiRecord, type ScoreInput, type Task } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
 import { GorevBasligi } from '../components/GorevBasligi'
-import { Dugme, MetinAlani, Uyari } from '../components/ui'
+import { Dugme, MetinAlani, Uyari, Yukleniyor } from '../components/ui'
 import { BANTLAR, VETO_MESAJI } from '../dir/bantlar'
 import { DURUMLAR, gonderilebilirMi } from '../dir/durumlar'
 import { BOYUTLAR, type BoyutBilgisi } from '../dir/seviyeler'
@@ -228,7 +228,7 @@ export function ScorePage() {
   }
 
   if (yuklemeHatasi) return <Uyari>{yuklemeHatasi}</Uyari>
-  if (!kayit || !gorev) return <p className="text-sm text-slate-500">Yükleniyor…</p>
+  if (!kayit || !gorev) return <Yukleniyor />
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">

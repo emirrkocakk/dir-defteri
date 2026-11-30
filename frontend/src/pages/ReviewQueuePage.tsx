@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type AiRecord, type TeamSummary } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
-import { Dugme, MetinAlani, Uyari } from '../components/ui'
+import { Dugme, MetinAlani, Uyari, Yukleniyor } from '../components/ui'
 import { aracAdi } from '../dir/araclar'
 import { BANTLAR, VETO_MESAJI } from '../dir/bantlar'
 
@@ -163,7 +163,7 @@ export function ReviewQueuePage() {
   }
 
   if (yuklemeHatasi) return <Uyari>{yuklemeHatasi}</Uyari>
-  if (!kuyruk) return <p className="text-sm text-slate-500">Yükleniyor…</p>
+  if (!kuyruk) return <Yukleniyor />
   const secili = kuyruk.find((k) => k.id === seciliId)
 
   return (

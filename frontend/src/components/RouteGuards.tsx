@@ -1,16 +1,8 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/useAuth'
+import { Yukleniyor as OrtakYukleniyor } from './ui'
 
-function Yukleniyor() {
-  return (
-    <div
-      role="status"
-      className="flex min-h-dvh items-center justify-center text-sm text-slate-500"
-    >
-      Yükleniyor…
-    </div>
-  )
-}
+const Yukleniyor = () => <OrtakYukleniyor tamEkran />
 
 /** Oturum yoksa giriş sayfasına yönlendirir, girişten sonra geri döner. */
 export function RequireAuth() {

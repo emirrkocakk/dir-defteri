@@ -4,7 +4,7 @@ import { api, type AiRecordInput, type AiTool, type Task } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
 import { GorevBasligi } from '../components/GorevBasligi'
 import { ARACLAR } from '../dir/araclar'
-import { Alan, Dugme, MetinAlani, Secim, Uyari } from '../components/ui'
+import { Alan, Dugme, MetinAlani, Secim, Uyari, Yukleniyor } from '../components/ui'
 import { hataVarMi, type Hatalar } from '../validation/auth'
 import { kayitFormuDogrula, pasifDevretmeMi } from '../validation/record'
 
@@ -109,7 +109,7 @@ export function RecordFormPage() {
   }
 
   if (yuklemeHatasi) return <Uyari>{yuklemeHatasi}</Uyari>
-  if (!gorev) return <p className="text-sm text-slate-500">Yükleniyor…</p>
+  if (!gorev) return <Yukleniyor />
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
