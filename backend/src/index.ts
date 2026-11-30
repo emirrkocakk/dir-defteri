@@ -6,6 +6,7 @@ import { createPrismaUserRepository } from "./auth/userRepository.js";
 import { loadConfig } from "./config.js";
 import { createPrismaTeamService } from "./teams/teamService.js";
 import { createPrismaTaskService } from "./tasks/taskService.js";
+import { createPrismaAiRecordService } from "./records/recordService.js";
 
 const config = loadConfig();
 const app = createApp({
@@ -13,6 +14,7 @@ const app = createApp({
   users: createPrismaUserRepository(db),
   teams: createPrismaTeamService(db),
   tasks: createPrismaTaskService(db),
+  records: createPrismaAiRecordService(db),
 });
 const port = Number(process.env.PORT ?? 3000);
 

@@ -10,6 +10,11 @@ export type ErrorCode =
   | "FORBIDDEN"
   | "PHASE_NUMBER_TAKEN"
   | "TASK_HAS_RECORDS"
+  | "TASK_MARKED_NO_AI"
+  | "SECRET_PATTERN_DETECTED"
+  | "SELF_REVIEW_FORBIDDEN"
+  | "SCORE_REQUIRED"
+  | "INVALID_STATUS"
   | "INTERNAL_ERROR";
 
 export interface FieldError {
@@ -35,7 +40,8 @@ export class HttpError extends Error {
   constructor(
     readonly status: number,
     readonly code: ErrorCode,
-    message: string
+    message: string,
+    readonly details?: FieldError[]
   ) {
     super(message);
     this.name = "HttpError";
@@ -77,7 +83,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     return;
   }
   if (err instanceof HttpError) {
-    sendError(res, err.status, err.code, err.message);
+    sendError(res, err.status, err.code, err.message, err.details);
     return;
   }
 
