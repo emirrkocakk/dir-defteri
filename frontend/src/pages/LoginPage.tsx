@@ -10,6 +10,7 @@ import { girisDogrula, hataVarMi, type Hatalar } from '../validation/auth'
 interface GelenDurum {
   from?: string
   kayitBasarili?: boolean
+  oturumDoldu?: boolean
   email?: string
 }
 
@@ -48,6 +49,9 @@ export function LoginPage() {
       <form noValidate onSubmit={gonder} className="flex flex-col gap-4">
         {durum.kayitBasarili && !genelHata && (
           <Uyari tur="basari">Hesabınız oluşturuldu. Şimdi giriş yapabilirsiniz.</Uyari>
+        )}
+        {durum.oturumDoldu && !genelHata && (
+          <Uyari>Oturumunuz doldu. Kaldığınız yere dönmek için tekrar giriş yapın.</Uyari>
         )}
         {genelHata && <Uyari>{genelHata}</Uyari>}
         <Alan

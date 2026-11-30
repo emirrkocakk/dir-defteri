@@ -1,6 +1,18 @@
 import { http, HttpResponse, delay } from 'msw'
-import type { ApiError, ErrorCode, LoginRequest, RegisterRequest } from '../api/client'
+import type {
+  AiRecord,
+  AiRecordInput,
+  CreateTeamRequest,
+  ApiError,
+  ErrorCode,
+  LoginRequest,
+  RegisterRequest,
+  ReviewInput,
+  ScoreInput,
+  Team,
+} from '../api/client'
 import { db, disaAc } from './db'
+import { puanHesapla } from './dir'
 
 // openapi.yaml'daki uçların sahte karşılıkları. Durum kodları ve hata kodları kontrata uyar;
 // backend hazır olunca `npm run dev` ile aynı ekranlar gerçek API'ye bağlanır.
@@ -91,4 +103,318 @@ export const handlers = [
     if (!k) return oturumYok()
     return HttpResponse.json(db.get().ekipler[k.id] ?? [])
   }),
+
+  http.post(`${API}/teams`, async ({ request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const g = (await request.json()) as CreateTeamRequest
+    const eksik = (['name', 'course', 'term'] as const).filter((a) => !g[a]?.trim())
+    if (eksik.length) {
+      return hata(
+        422,
+        'VALIDATION_ERROR',
+        'Doğrulama hatası',
+        eksik.map((field) => ({ field, message: 'Zorunlu alan' })),
+      )
+    }
+    // Oluşturan lider olur (kontrat: createTeam).
+    const id = crypto.randomUUID()
+    const durum = db.get()
+    durum.ekipler[k.id] = [
+      ...(durum.ekipler[k.id] ?? []),
+      { id, name: g.name, course: g.course, term: g.term, myRole: 'lead' },
+    ]
+    db.kaydet()
+    return HttpResponse.json(ekipAyrintisi(k.id, id), { status: 201 })
+  }),
+
+  http.get(`${API}/teams/:teamId`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const ekip = ekipAyrintisi(k.id, String(params.teamId))
+    return ekip ? HttpResponse.json(ekip) : bulunamadi()
+  }),
+
+  http.get(`${API}/teams/:teamId/phases`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    if (!ekipAyrintisi(k.id, String(params.teamId))) return bulunamadi()
+    const fazlar = db.get().fazlar.filter((f) => f.teamId === params.teamId)
+    return HttpResponse.json([...fazlar].sort((a, b) => a.number - b.number))
+  }),
+
+  http.get(`${API}/teams/:teamId/tasks`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    if (!ekipAyrintisi(k.id, String(params.teamId))) return bulunamadi()
+    const url = new URL(request.url)
+    const fazId = url.searchParams.get('phaseId')
+    const atanmamis = url.searchParams.get('unassigned') === 'true'
+    const gorevler = db
+      .get()
+      .gorevler.filter(
+        (g) =>
+          g.teamId === params.teamId &&
+          (!fazId || g.phaseId === fazId) &&
+          (!atanmamis || g.assigneeIds.length === 0),
+      )
+    return HttpResponse.json(gorevler)
+  }),
+
+  http.get(`${API}/tasks/:taskId`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const gorev = erisilebilirGorev(k.id, String(params.taskId))
+    return gorev ? HttpResponse.json(gorev) : bulunamadi()
+  }),
+
+  http.put(`${API}/tasks/:taskId/no-ai`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const gorev = erisilebilirGorev(k.id, String(params.taskId))
+    if (!gorev) return bulunamadi()
+    const rol = (db.get().ekipler[k.id] ?? []).find((e) => e.id === gorev.teamId)?.myRole
+    if (rol !== 'lead' && !(rol === 'member' && gorev.assigneeIds.includes(k.id))) {
+      return hata(403, 'FORBIDDEN', 'Atanmış üye veya lider olmalı')
+    }
+    const { noAiUsed } = (await request.json()) as { noAiUsed: boolean }
+    if (noAiUsed && db.get().kayitlar.some((r) => r.taskId === gorev.id)) {
+      return hata(409, 'TASK_HAS_RECORDS', 'Görevde YZ kaydı var')
+    }
+    gorev.noAiUsed = noAiUsed
+    db.kaydet()
+    return HttpResponse.json(gorev)
+  }),
+
+  http.get(`${API}/tasks/:taskId/ai-records`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const gorev = erisilebilirGorev(k.id, String(params.taskId))
+    if (!gorev) return bulunamadi()
+    // Ekipteki herkes görevin bütün kayıtlarını görür (kontrat: listTaskRecords).
+    const kayitlar = db
+      .get()
+      .kayitlar.filter((r) => r.taskId === gorev.id)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    return HttpResponse.json(kayitlar)
+  }),
+
+  http.post(`${API}/tasks/:taskId/ai-records`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const gorev = erisilebilirGorev(k.id, String(params.taskId))
+    if (!gorev) return bulunamadi()
+    if (!gorev.assigneeIds.includes(k.id)) return hata(403, 'FORBIDDEN', 'Göreve atanmamış')
+    if (gorev.noAiUsed) return hata(409, 'TASK_MARKED_NO_AI', 'Görev YZ kullanılmadı işaretli')
+    const g = (await request.json()) as AiRecordInput
+    const detay = yzKaydiHatalari(g)
+    if (detay.length) return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', detay)
+    const kayit = yeniKayit(g, gorev.id, k)
+    db.get().kayitlar.push(kayit)
+    db.kaydet()
+    return HttpResponse.json(kayit, { status: 201 })
+  }),
+
+  http.get(`${API}/ai-records/:recordId`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    return kayit ? HttpResponse.json(kayit) : bulunamadi()
+  }),
+
+  http.put(`${API}/ai-records/:recordId/score`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    if (!kayit) return bulunamadi()
+    if (kayit.ownerId !== k.id) return hata(403, 'FORBIDDEN', 'Yalnız kayıt sahibi puanlar')
+    const g = (await request.json()) as ScoreInput
+    const detay = puanHatalari(g)
+    if (detay.length) return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', detay)
+    puanUygula(kayit, g)
+    db.kaydet()
+    return HttpResponse.json(kayit)
+  }),
+
+  http.post(`${API}/ai-records/:recordId/submit`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    if (!kayit) return bulunamadi()
+    if (kayit.ownerId !== k.id) return hata(403, 'FORBIDDEN', 'Yalnız kayıt sahibi gönderir')
+    if (!kayit.score) return hata(409, 'SCORE_REQUIRED', 'Önce puanlayın')
+    if (kayit.status !== 'draft' && kayit.status !== 'changes_requested') {
+      return hata(409, 'INVALID_STATUS', 'Bu durumda gönderilemez')
+    }
+    kayit.status = 'pending_review'
+    kayit.updatedAt = new Date().toISOString()
+    db.kaydet()
+    return HttpResponse.json(kayit)
+  }),
+
+  http.get(`${API}/teams/:teamId/review-queue`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const uyelik = (db.get().ekipler[k.id] ?? []).find((e) => e.id === params.teamId)
+    if (!uyelik) return bulunamadi()
+    // Değerlendirici inceleyemez → boş liste; kişinin kendi kayıtları kuyrukta yer almaz (UC-05).
+    if (uyelik.myRole === 'evaluator') return HttpResponse.json([])
+    const gorevIdleri = db
+      .get()
+      .gorevler.filter((g) => g.teamId === params.teamId)
+      .map((g) => g.id)
+    const kuyruk = db
+      .get()
+      .kayitlar.filter(
+        (r) =>
+          r.status === 'pending_review' && r.ownerId !== k.id && gorevIdleri.includes(r.taskId),
+      )
+    return HttpResponse.json(kuyruk)
+  }),
+
+  http.post(`${API}/ai-records/:recordId/review`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    if (!kayit) return bulunamadi()
+    const g = (await request.json()) as ReviewInput
+    const red = incelemeEngeli(k.id, kayit, g)
+    if (red) return red
+    kayit.status = g.decision === 'approve' ? 'approved' : 'changes_requested'
+    kayit.reviewerId = k.id
+    kayit.reviewComment = g.decision === 'approve' ? null : (g.comment ?? null)
+    kayit.updatedAt = new Date().toISOString()
+    db.kaydet()
+    return HttpResponse.json(kayit)
+  }),
 ]
+
+/** İncelemeye engel durum varsa kontrattaki hata yanıtı (TC-13: kendi kaydı → 403). */
+function incelemeEngeli(kullaniciId: string, kayit: AiRecord, g: ReviewInput) {
+  const gorev = db.get().gorevler.find((t) => t.id === kayit.taskId)
+  const rol = (db.get().ekipler[kullaniciId] ?? []).find((e) => e.id === gorev?.teamId)?.myRole
+  if (kayit.ownerId === kullaniciId) {
+    return hata(403, 'SELF_REVIEW_FORBIDDEN', 'Kendi kaydınızı onaylayamazsınız')
+  }
+  if (rol === 'evaluator') return hata(403, 'FORBIDDEN', 'Değerlendirici inceleyemez')
+  if (kayit.status !== 'pending_review') return hata(409, 'INVALID_STATUS', 'Onay beklemiyor')
+  if (g.decision === 'request_changes' && !g.comment?.trim()) {
+    return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', [
+      { field: 'comment', message: 'Düzeltme isterken açıklama zorunlu' },
+    ])
+  }
+  return undefined
+}
+
+function puanUygula(kayit: AiRecord, g: ScoreInput) {
+  const gorev = db.get().gorevler.find((t) => t.id === kayit.taskId)
+  const { score, uyari } = puanHesapla(g, {
+    yuksekRisk: !!gorev?.highRisk,
+    gizlilikUyarisiOnaylandi: kayit.warnings.includes('SECRET_PATTERN'),
+  })
+  const uyarilar = kayit.warnings.filter((w) => !w.startsWith('VETO_') && w !== 'APPROVAL_RESET')
+  if (uyari) uyarilar.push(uyari)
+  // Onaylı kaydın puanı değişirse onay düşer (FR-15, R-14).
+  if (kayit.status === 'approved') {
+    kayit.status = 'pending_review'
+    uyarilar.push('APPROVAL_RESET')
+  }
+  kayit.score = score
+  kayit.warnings = uyarilar
+  kayit.updatedAt = new Date().toISOString()
+}
+
+function puanHatalari(g: ScoreInput): NonNullable<ApiError['details']> {
+  const d: NonNullable<ApiError['details']> = []
+  for (const alan of ['d', 'i', 'r'] as const) {
+    if (!Number.isInteger(g[alan]) || g[alan] < 1 || g[alan] > 5) {
+      d.push({ field: alan, message: '1–5 arası tam sayı olmalı' })
+    }
+  }
+  for (const alan of ['dReason', 'iReason', 'rReason'] as const) {
+    const n = g[alan]?.trim().length ?? 0
+    if (n < 1 || n > 2000) d.push({ field: alan, message: '1–2000 karakter olmalı' })
+  }
+  return d
+}
+
+/** Kontrattaki Team: üyeler ve TEAM_INCOMPLETE uyarısı; üye olmayana undefined (404, T6). */
+function ekipAyrintisi(kullaniciId: string, ekipId: string): Team | undefined {
+  const durum = db.get()
+  const ozet = (durum.ekipler[kullaniciId] ?? []).find((e) => e.id === ekipId)
+  if (!ozet) return undefined
+  const members = Object.entries(durum.ekipler).flatMap(([userId, ekipler]) => {
+    const uyelik = ekipler.find((e) => e.id === ekipId)
+    const kisi = durum.kullanicilar.find((u) => u.id === userId)
+    return uyelik && kisi ? [{ userId, name: kisi.name, role: uyelik.myRole }] : []
+  })
+  const sayilan = members.filter((m) => m.role !== 'evaluator').length
+  return {
+    id: ozet.id,
+    name: ozet.name,
+    course: ozet.course,
+    term: ozet.term,
+    minMembers: 5,
+    maxMembers: 7,
+    members,
+    warnings: sayilan < 5 ? ['TEAM_INCOMPLETE'] : [],
+  }
+}
+
+const bulunamadi = () => hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')
+
+/** Kullanıcının ekibindeki bir göreve ait kayıt; değilse undefined (TC-16: başka ekip → 404). */
+function erisilebilirKayit(kullaniciId: string, kayitId: string) {
+  const kayit = db.get().kayitlar.find((r) => r.id === kayitId)
+  return kayit && erisilebilirGorev(kullaniciId, kayit.taskId) ? kayit : undefined
+}
+
+/** Kullanıcının üyesi olduğu ekibin görevi; değilse undefined (404, varlık sızdırılmaz — T6). */
+function erisilebilirGorev(kullaniciId: string, gorevId: string) {
+  const ekipIdleri = (db.get().ekipler[kullaniciId] ?? []).map((e) => e.id)
+  return db.get().gorevler.find((g) => g.id === gorevId && ekipIdleri.includes(g.teamId))
+}
+
+function yzKaydiHatalari(g: AiRecordInput): NonNullable<ApiError['details']> {
+  const zorunlu = ['purpose', 'prompt', 'outputSummary'] as const
+  const d: NonNullable<ApiError['details']> = zorunlu
+    .filter((alan) => !g[alan]?.trim())
+    .map((field) => ({ field, message: 'Zorunlu alan' }))
+  if (g.tool === 'other' && !g.toolOther?.trim()) {
+    d.push({ field: 'toolOther', message: 'Zorunlu alan' })
+  }
+  return d
+}
+
+function yeniKayit(g: AiRecordInput, taskId: string, sahip: { id: string; name: string }) {
+  const simdi = new Date().toISOString()
+  const kayit: AiRecord = {
+    ...g,
+    id: crypto.randomUUID(),
+    taskId,
+    ownerId: sahip.id,
+    ownerName: sahip.name,
+    status: 'draft',
+    score: null,
+    reviewerId: null,
+    reviewComment: null,
+    // Müdahale boşsa kayda izin verilir ama pasif devretme uyarısı döner (UC-03).
+    warnings: g.humanIntervention?.trim() ? [] : ['PASSIVE_DELEGATION'],
+    createdAt: simdi,
+    updatedAt: simdi,
+  }
+  return kayit
+}

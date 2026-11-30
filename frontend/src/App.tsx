@@ -4,7 +4,12 @@ import { GuestOnly, RequireAuth } from './components/RouteGuards'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { RecordFormPage } from './pages/RecordFormPage'
 import { RegisterPage } from './pages/RegisterPage'
+import { ReviewQueuePage } from './pages/ReviewQueuePage'
+import { ScorePage } from './pages/ScorePage'
+import { TaskPage } from './pages/TaskPage'
+import { TeamPage } from './pages/TeamPage'
 
 export function App() {
   return (
@@ -16,6 +21,11 @@ export function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="/gorevler/:taskId" element={<TaskPage />} />
+          <Route path="/gorevler/:taskId/kayit/yeni" element={<RecordFormPage />} />
+          <Route path="/kayitlar/:recordId/puanla" element={<ScorePage />} />
+          <Route path="/ekipler/:teamId" element={<TeamPage />} />
+          <Route path="/ekipler/:teamId/onay" element={<ReviewQueuePage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

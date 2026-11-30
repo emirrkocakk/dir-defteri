@@ -1,4 +1,25 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import {
+  useId,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react'
+
+/**
+ * Giriş kutularının ortak görünümü. Hata varken kenar kırmızı ve içi çok açık kırmızı olur
+ * (Onur Özcan'ın isteği). Renk sınıfları tek yerden ve birbirini dışlayarak verilir; iki kenar
+ * rengi aynı anda verilirse hangisinin kazanacağı belirsizdir.
+ */
+function kutuSinifi(hata?: boolean): string {
+  const temel =
+    'rounded-lg border px-3 py-2.5 text-base shadow-sm outline-none transition focus:ring-2 sm:text-sm'
+  const renk = hata
+    ? 'border-red-500 bg-red-50 focus:border-red-600 focus:ring-red-100'
+    : 'border-slate-300 bg-white focus:border-marka-600 focus:ring-marka-100'
+  return `${temel} ${renk}`
+}
 
 interface AlanProps extends InputHTMLAttributes<HTMLInputElement> {
   etiket: string
@@ -18,11 +39,7 @@ export function Alan({ etiket, hata, ipucu, ...input }: AlanProps) {
         id={id}
         aria-invalid={hata ? true : undefined}
         aria-describedby={hata || ipucu ? aciklamaId : undefined}
-        className={`rounded-lg border bg-white px-3 py-2.5 text-base shadow-sm outline-none transition focus:ring-2 sm:text-sm ${
-          hata
-            ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
-            : 'border-slate-300 focus:border-marka-600 focus:ring-marka-100'
-        }`}
+        className={kutuSinifi(!!hata)}
         {...input}
       />
       {hata ? (
@@ -34,6 +51,81 @@ export function Alan({ etiket, hata, ipucu, ...input }: AlanProps) {
           {ipucu}
         </p>
       ) : null}
+    </div>
+  )
+}
+
+interface MetinAlaniProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  etiket: string
+  ipucu?: string
+  hata?: string
+}
+
+export function MetinAlani({ etiket, ipucu, hata, ...textarea }: MetinAlaniProps) {
+  const id = useId()
+  const aciklama = hata ?? ipucu
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-slate-700">
+        {etiket}
+      </label>
+      <textarea
+        id={id}
+        rows={3}
+        aria-invalid={hata ? true : undefined}
+        aria-describedby={aciklama ? `${id}-aciklama` : undefined}
+        className={`${kutuSinifi(!!hata)} resize-y`}
+        {...textarea}
+      />
+      {aciklama && (
+        <p id={`${id}-aciklama`} className={`text-sm ${hata ? 'text-red-600' : 'text-slate-500'}`}>
+          {aciklama}
+        </p>
+      )}
+    </div>
+  )
+}
+
+interface SecimProps extends SelectHTMLAttributes<HTMLSelectElement> {
+  etiket: string
+  secenekler: ReadonlyArray<{ deger: string; ad: string }>
+}
+
+export function Secim({ etiket, secenekler, ...select }: SecimProps) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-slate-700">
+        {etiket}
+      </label>
+      <select id={id} className={kutuSinifi()} {...select}>
+        {secenekler.map((s) => (
+          <option key={s.deger} value={s.deger}>
+            {s.ad}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+/**
+ * Sayfa yüklenirken gösterilir; içerik alanının ortasında durur, telefon genişliğinde de ortalı
+ * kalır (Onur Özcan'ın isteği). tamEkran: oturum sorgulanırken bütün ekranın ortası.
+ */
+export function Yukleniyor({ tamEkran = false }: { tamEkran?: boolean }) {
+  return (
+    <div
+      role="status"
+      className={`flex w-full flex-col items-center justify-center gap-3 text-sm text-slate-500 ${
+        tamEkran ? 'min-h-dvh' : 'min-h-[50vh]'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className="size-6 animate-spin rounded-full border-2 border-slate-300 border-t-marka-600"
+      />
+      Yükleniyor…
     </div>
   )
 }

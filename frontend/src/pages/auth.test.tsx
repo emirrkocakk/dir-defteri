@@ -1,9 +1,11 @@
 import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { DEMO_KULLANICI } from '../mocks/db'
+import { db, DEMO_GOREV, DEMO_KULLANICI, EKIP_ARKADASI } from '../mocks/db'
 import { server } from '../mocks/server'
 import { uygulamayiAc } from '../test/render'
+
+const OTURUM_YOK = { code: 'UNAUTHENTICATED', message: 'Oturum süresi doldu' }
 
 // UC-01 · FR-01 · NFR-08 · T2: giriş ve kayıt ekranları (mock API ile)
 
@@ -21,6 +23,39 @@ describe('Oturum yönlendirmesi', () => {
   it('oturum yokken ana sayfa giriş ekranına yönlendirir', async () => {
     uygulamayiAc('/')
     expect(await screen.findByRole('heading', { name: 'Giriş yap' })).toBeInTheDocument()
+  })
+
+  it('giriş yapmadan açılan sayfaya, girişten sonra geri döner (ana sayfaya değil)', async () => {
+    const { user } = uygulamayiAc(`/gorevler/${DEMO_GOREV.id}/kayit/yeni`)
+    await girisYap(user, DEMO_KULLANICI.email, DEMO_KULLANICI.parola)
+    expect(await screen.findByRole('heading', { name: DEMO_GOREV.title })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Hoş geldin/ })).not.toBeInTheDocument()
+  })
+
+  it('çıkış yapıp başka hesapla girince önceki kişinin sayfasına değil ana sayfaya gider', async () => {
+    db.get().oturum = DEMO_KULLANICI.id
+    const { user } = uygulamayiAc(`/gorevler/${DEMO_GOREV.id}/kayit/yeni`)
+    await user.click(await screen.findByRole('button', { name: 'Çıkış yap' }))
+    await girisYap(user, EKIP_ARKADASI.email, EKIP_ARKADASI.parola)
+    expect(
+      await screen.findByRole('heading', { name: `Hoş geldin, ${EKIP_ARKADASI.name}` }),
+    ).toBeInTheDocument()
+  })
+
+  it('kullanım sırasında oturum dolunca (401) giriş ekranına gönderir, girişten sonra geri döner', async () => {
+    db.get().oturum = DEMO_KULLANICI.id
+    server.use(
+      http.get('*/api/teams', () => HttpResponse.json(OTURUM_YOK, { status: 401 }), {
+        once: true,
+      }),
+    )
+    const { user } = uygulamayiAc('/')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Oturumunuz doldu. Kaldığınız yere dönmek için tekrar giriş yapın.',
+    )
+    db.get().oturum = null
+    await girisYap(user, DEMO_KULLANICI.email, DEMO_KULLANICI.parola)
+    expect(await screen.findByText('Kalite Kaşifleri')).toBeInTheDocument()
   })
 
   it('bilinmeyen adreste Türkçe 404 sayfası gösterir', async () => {
@@ -141,7 +176,7 @@ describe('Kayıt ekranı', () => {
           {
             code: 'VALIDATION_ERROR',
             message: 'Doğrulama hatası',
-            details: [{ field: 'email', message: 'Bu alan adı kabul edilmiyor' }],
+            details: [{ field: 'email', message: 'must match format "email"' }],
           },
           { status: 422 },
         ),
@@ -149,7 +184,8 @@ describe('Kayıt ekranı', () => {
     )
     const { user } = uygulamayiAc('/kayit')
     await formuDoldur(user, { ad: 'Ece Kaya', email: 'ece@ornek.edu.tr', parola: '12345678' })
-    expect(await screen.findByText('Bu alan adı kabul edilmiyor')).toBeInTheDocument()
+    expect(await screen.findByText('Bu alan geçersiz; lütfen kontrol edin.')).toBeInTheDocument()
+    expect(screen.queryByText(/must match format/)).not.toBeInTheDocument()
     expect(screen.getByLabelText('E-posta')).toHaveAttribute('aria-invalid', 'true')
   })
 })
