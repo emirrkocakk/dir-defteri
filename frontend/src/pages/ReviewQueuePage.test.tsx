@@ -15,10 +15,10 @@ describe('Onay kuyruğu', () => {
     db.get().oturum = DEMO_KULLANICI.id
   })
 
-  it('ana sayfadaki ekip kartından açılır', async () => {
+  it('ana sayfa → ekip sayfası → onay kuyruğu yoluyla açılır', async () => {
     const { user } = uygulamayiAc('/')
-    const kart = (await screen.findByText('Kalite Kaşifleri')).closest('li')!
-    await user.click(within(kart).getByRole('link', { name: 'Onay kuyruğu →' }))
+    await user.click(await screen.findByRole('link', { name: /Kalite Kaşifleri/ }))
+    await user.click(await screen.findByRole('link', { name: /^Onay kuyruğu/ }))
     expect(await screen.findByRole('heading', { name: 'Onay kuyruğu' })).toBeInTheDocument()
   })
 

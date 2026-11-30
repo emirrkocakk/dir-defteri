@@ -8,6 +8,7 @@ import type {
   RegisterRequest,
   ReviewInput,
   ScoreInput,
+  Team,
 } from '../api/client'
 import { db, disaAc } from './db'
 import { puanHesapla } from './dir'
@@ -100,6 +101,14 @@ export const handlers = [
     const k = oturumdakiKullanici()
     if (!k) return oturumYok()
     return HttpResponse.json(db.get().ekipler[k.id] ?? [])
+  }),
+
+  http.get(`${API}/teams/:teamId`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const ekip = ekipAyrintisi(k.id, String(params.teamId))
+    return ekip ? HttpResponse.json(ekip) : bulunamadi()
   }),
 
   http.get(`${API}/tasks/:taskId`, async ({ params }) => {
@@ -253,6 +262,29 @@ function puanHatalari(g: ScoreInput): NonNullable<ApiError['details']> {
     if (n < 1 || n > 2000) d.push({ field: alan, message: '1–2000 karakter olmalı' })
   }
   return d
+}
+
+/** Kontrattaki Team: üyeler ve TEAM_INCOMPLETE uyarısı; üye olmayana undefined (404, T6). */
+function ekipAyrintisi(kullaniciId: string, ekipId: string): Team | undefined {
+  const durum = db.get()
+  const ozet = (durum.ekipler[kullaniciId] ?? []).find((e) => e.id === ekipId)
+  if (!ozet) return undefined
+  const members = Object.entries(durum.ekipler).flatMap(([userId, ekipler]) => {
+    const uyelik = ekipler.find((e) => e.id === ekipId)
+    const kisi = durum.kullanicilar.find((u) => u.id === userId)
+    return uyelik && kisi ? [{ userId, name: kisi.name, role: uyelik.myRole }] : []
+  })
+  const sayilan = members.filter((m) => m.role !== 'evaluator').length
+  return {
+    id: ozet.id,
+    name: ozet.name,
+    course: ozet.course,
+    term: ozet.term,
+    minMembers: 5,
+    maxMembers: 7,
+    members,
+    warnings: sayilan < 5 ? ['TEAM_INCOMPLETE'] : [],
+  }
 }
 
 const bulunamadi = () => hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')
