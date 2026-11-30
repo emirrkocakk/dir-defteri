@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { api, type TeamSummary } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
+import { EkipOlusturFormu } from '../components/EkipOlusturFormu'
 import { Uyari } from '../components/ui'
 import { ROL } from '../dir/roller'
 
@@ -31,13 +32,8 @@ function EkipKarti({ ekip }: { ekip: TeamSummary }) {
 function EkipListesi({ ekipler, hata }: { ekipler?: TeamSummary[]; hata?: string }) {
   if (hata) return <Uyari>{hata}</Uyari>
   if (!ekipler) return <p className="text-sm text-slate-500">Yükleniyor…</p>
-  if (ekipler.length === 0) {
-    return (
-      <p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-600">
-        Henüz bir ekibe üye değilsiniz.
-      </p>
-    )
-  }
+  // Karar K5A: ekibi olmayan kullanıcı burada ekip kurar ve lideri olur.
+  if (ekipler.length === 0) return <EkipOlusturFormu />
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {ekipler.map((e) => (

@@ -2,6 +2,7 @@ import { http, HttpResponse, delay } from 'msw'
 import type {
   AiRecord,
   AiRecordInput,
+  CreateTeamRequest,
   ApiError,
   ErrorCode,
   LoginRequest,
@@ -101,6 +102,31 @@ export const handlers = [
     const k = oturumdakiKullanici()
     if (!k) return oturumYok()
     return HttpResponse.json(db.get().ekipler[k.id] ?? [])
+  }),
+
+  http.post(`${API}/teams`, async ({ request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const g = (await request.json()) as CreateTeamRequest
+    const eksik = (['name', 'course', 'term'] as const).filter((a) => !g[a]?.trim())
+    if (eksik.length) {
+      return hata(
+        422,
+        'VALIDATION_ERROR',
+        'Doğrulama hatası',
+        eksik.map((field) => ({ field, message: 'Zorunlu alan' })),
+      )
+    }
+    // Oluşturan lider olur (kontrat: createTeam).
+    const id = crypto.randomUUID()
+    const durum = db.get()
+    durum.ekipler[k.id] = [
+      ...(durum.ekipler[k.id] ?? []),
+      { id, name: g.name, course: g.course, term: g.term, myRole: 'lead' },
+    ]
+    db.kaydet()
+    return HttpResponse.json(ekipAyrintisi(k.id, id), { status: 201 })
   }),
 
   http.get(`${API}/teams/:teamId`, async ({ params }) => {
