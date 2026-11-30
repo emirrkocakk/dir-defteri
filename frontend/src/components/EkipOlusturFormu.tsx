@@ -29,7 +29,17 @@ function dogrula(f: Form): Hatalar {
   return h
 }
 
-export function EkipOlusturFormu() {
+/**
+ * ilkEkip: kullanıcının hiç ekibi yokken gösterilen hâli (K5A). onVazgec: ekibi olan kullanıcı
+ * "+ Yeni ekip" ile açtığında formu kapatır (birden fazla ekip, Onur Özcan'ın isteği).
+ */
+export function EkipOlusturFormu({
+  ilkEkip = false,
+  onVazgec,
+}: {
+  ilkEkip?: boolean
+  onVazgec?: () => void
+}) {
   const navigate = useNavigate()
   const [form, setForm] = useState<Form>({ name: '', course: '', term: '' })
   const [hatalar, setHatalar] = useState<Hatalar>({})
@@ -82,8 +92,9 @@ export function EkipOlusturFormu() {
           Ekip oluştur
         </h3>
         <p className="mt-1 text-sm text-slate-600">
-          Henüz bir ekibe üye değilsin. Ekibi sen kurarsan lideri olursun; arkadaşların davetle
-          katılır.
+          {ilkEkip
+            ? 'Henüz bir ekibe üye değilsin. Ekibi sen kurarsan lideri olursun; arkadaşların davetle katılır.'
+            : 'Yeni bir ekip kur; oluşturan lider olur. Örneğin başka bir dersin projesi için.'}
         </p>
       </div>
       {genelHata && <Uyari>{genelHata}</Uyari>}
@@ -92,7 +103,12 @@ export function EkipOlusturFormu() {
         <Alan etiket="Ders" placeholder="Yazılım Kalite Standartları" {...alan('course')} />
         <Alan etiket="Dönem" placeholder="2026 Güz" {...alan('term')} />
       </div>
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-3">
+        {onVazgec && (
+          <Dugme type="button" gorunum="ikincil" onClick={onVazgec}>
+            Vazgeç
+          </Dugme>
+        )}
         <Dugme type="submit" yukleniyor={gonderiliyor}>
           Ekibi oluştur
         </Dugme>

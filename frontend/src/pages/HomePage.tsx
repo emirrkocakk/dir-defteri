@@ -4,7 +4,7 @@ import { api, type TeamSummary } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
 import { EkipOlusturFormu } from '../components/EkipOlusturFormu'
-import { Uyari } from '../components/ui'
+import { Dugme, Uyari } from '../components/ui'
 import { ROL } from '../dir/roller'
 
 /** Kartın tamamı tıklanabilir ve ekip sayfasını açar (ekran haritası, Onur Özcan). */
@@ -33,7 +33,7 @@ function EkipListesi({ ekipler, hata }: { ekipler?: TeamSummary[]; hata?: string
   if (hata) return <Uyari>{hata}</Uyari>
   if (!ekipler) return <p className="text-sm text-slate-500">Yükleniyor…</p>
   // Karar K5A: ekibi olmayan kullanıcı burada ekip kurar ve lideri olur.
-  if (ekipler.length === 0) return <EkipOlusturFormu />
+  if (ekipler.length === 0) return <EkipOlusturFormu ilkEkip />
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
       {ekipler.map((e) => (
@@ -47,6 +47,7 @@ export function HomePage() {
   const { user } = useAuth()
   const [ekipler, setEkipler] = useState<TeamSummary[]>()
   const [hata, setHata] = useState<string>()
+  const [yeniEkip, setYeniEkip] = useState(false)
 
   useEffect(() => {
     api
@@ -62,9 +63,18 @@ export function HomePage() {
         <p className="mt-1 text-sm text-slate-600">Üyesi olduğun ekipler aşağıda.</p>
       </div>
       <section aria-labelledby="ekipler-baslik" className="flex flex-col gap-3">
-        <h2 id="ekipler-baslik" className="text-lg font-semibold text-slate-900">
-          Ekiplerim
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="ekipler-baslik" className="text-lg font-semibold text-slate-900">
+            Ekiplerim
+          </h2>
+          {/* Ekibi olan kullanıcı da yeni ekip kurabilsin (Onur Özcan'ın isteği). */}
+          {!!ekipler?.length && !yeniEkip && (
+            <Dugme type="button" gorunum="ikincil" onClick={() => setYeniEkip(true)}>
+              + Yeni ekip
+            </Dugme>
+          )}
+        </div>
+        {yeniEkip && <EkipOlusturFormu onVazgec={() => setYeniEkip(false)} />}
         <EkipListesi ekipler={ekipler} hata={hata} />
       </section>
     </div>
