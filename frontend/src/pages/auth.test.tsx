@@ -40,6 +40,7 @@ describe('Oturum yönlendirmesi', () => {
     expect(
       await screen.findByRole('heading', { name: `Hoş geldin, ${EKIP_ARKADASI.name}` }),
     ).toBeInTheDocument()
+    expect(await screen.findByText('Kalite Kaşifleri')).toBeInTheDocument()
   })
 
   it('kullanım sırasında oturum dolunca (401) giriş ekranına gönderir, girişten sonra geri döner', async () => {

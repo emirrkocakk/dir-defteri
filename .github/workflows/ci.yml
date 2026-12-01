@@ -10,6 +10,21 @@ jobs:
   quality-gate:
     name: Build, Lint, Test ve Audit
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dir_user
+          POSTGRES_PASSWORD: dir_pass
+          POSTGRES_DB: dir_test_db
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U dir_user -d dir_test_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
     steps:
       - name: Kodu cek
         uses: actions/checkout@v4
@@ -23,34 +38,56 @@ jobs:
         run: |
           npm ci
           npm --prefix backend ci
-          if [ -f frontend/package-lock.json ]; then npm --prefix frontend ci; fi
+          npm --prefix frontend ci
 
       - name: Statik analiz (Lint)
-        run: npm run lint
+        run: |
+          npm run lint
+          npm --prefix frontend run lint
 
       - name: Derleme (Backend ve Frontend)
         run: |
           npm --prefix backend run build
-          if [ -f frontend/package.json ]; then npm --prefix frontend run build; fi
+          npm --prefix frontend run build
 
-      - name: Test ve kapsam (Uyari modu)
-        continue-on-error: true
-        run: npm --prefix backend test -- --coverage
+      - name: Test veritabani migrasyonu
+        env:
+          DATABASE_URL: postgresql://dir_user:dir_pass@localhost:5433/dir_test_db?schema=public
+        run: npm --prefix backend run prisma:migrate
 
-      - name: Bagimlilik guvenlik taramasi (Uyari modu)
-        continue-on-error: true
+      - name: Backend birim ve entegrasyon testleri + kapsam
+        env:
+          DATABASE_URL: postgresql://dir_user:dir_pass@localhost:5433/dir_test_db?schema=public
+          TEST_DATABASE_URL: postgresql://dir_user:dir_pass@localhost:5433/dir_test_db?schema=public
+        run: npm --prefix backend test -- --coverage --reporter=default --reporter=junit --outputFile=test-results/junit.xml
+
+      - name: Frontend testleri
+        run: npm --prefix frontend test -- --reporter=default --reporter=junit --outputFile=test-results/junit.xml
+
+      - name: Test ve kapsam artefaktlarini yukle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-coverage-reports
+          if-no-files-found: warn
+          path: |
+            backend/test-results/junit.xml
+            backend/coverage/coverage-summary.json
+            backend/coverage/lcov.info
+            frontend/test-results/junit.xml
+
+      - name: Bagimlilik guvenlik taramasi
         run: |
           npm audit --audit-level=high
           npm --prefix backend audit --audit-level=high
-          if [ -f frontend/package-lock.json ]; then npm --prefix frontend audit --audit-level=high; fi
+          npm --prefix frontend audit --audit-level=high
 
   secret-scan:
-    name: Gizli Anahtar Taramasi (Uyari modu)
+    name: Gizli Anahtar Taramasi
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
-    continue-on-error: true
     steps:
       - name: Kodu cek
         uses: actions/checkout@v4
