@@ -6,6 +6,7 @@ export default defineConfig({
     testTimeout: 20_000,
     coverage: {
       provider: "v8",
+      reporter: ["text", "json-summary", "lcov"],
       include: ["src/**/*.ts"],
       exclude: ["src/**/*.test.ts", "src/index.ts", "src/types/**"],
       thresholds: {
