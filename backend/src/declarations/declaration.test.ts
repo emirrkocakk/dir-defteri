@@ -1,18 +1,21 @@
+import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { SESSION_COOKIE, signSession } from "../auth/session.js";
 import type { AppConfig } from "../config.js";
-import { HttpError } from "../http/errors.js";
+import { errorHandler, HttpError } from "../http/errors.js";
 import type { TeamService } from "../teams/teamService.js";
 import { createMemoryUserRepository } from "../../test/memoryUserRepository.js";
 import {
   classifyPhaseRecords,
+  escapeMarkdown,
+  formatBlockText,
   renderMarkdownDeclaration,
-  sanitizeText,
   type DeclarationRecord,
   type PhaseDeclarationData,
 } from "./declarationFormatter.js";
+import { createDeclarationRouter } from "./declarationRouter.js";
 import type { DeclarationService } from "./declarationService.js";
 
 // Beklenen değerler openapi.yaml (/declaration/summary, /declaration), UC-06, FR-11, R-08, R-17,
@@ -50,6 +53,7 @@ function makeRecord(overrides: Partial<DeclarationRecord>): DeclarationRecord {
     verificationEvidence: "vitest ile 30/30 test geçti.",
     status: "approved",
     warnings: [],
+    createdAt: "2026-11-10T10:00:00.000Z",
     score: {
       d: 4,
       i: 4,
@@ -80,8 +84,8 @@ function makeMultiMemberPhaseData(): PhaseDeclarationData {
       endDate: "2026-11-30",
     },
     members: [
-      { userId: LEAD_ID, name: "Deniz Lider", role: "lead" },
       { userId: MEMBER_ID, name: "Ege Üye", role: "member" },
+      { userId: LEAD_ID, name: "Deniz Lider", role: "lead" },
     ],
     tasks: [
       {
@@ -89,24 +93,28 @@ function makeMultiMemberPhaseData(): PhaseDeclarationData {
         title: "DIR hesaplama modülü",
         highRisk: true,
         noAiUsed: false,
+        createdAt: "2026-11-02T09:00:00.000Z",
         records: [
           makeRecord({
             id: "50000000-0000-4000-8000-000000000001",
             purpose: "Onaylı kayıt 1",
             tool: "claude",
             status: "approved",
+            createdAt: "2026-11-05T09:00:00.000Z",
           }),
           makeRecord({
             id: "50000000-0000-4000-8000-000000000002",
             purpose: "Onaylı kayıt 2",
             tool: "copilot",
             status: "approved",
+            createdAt: "2026-11-06T09:00:00.000Z",
           }),
           makeRecord({
             id: "50000000-0000-4000-8000-000000000003",
             purpose: "Onaylı kayıt 3 (vetolu)",
             tool: "gemini",
             status: "approved",
+            createdAt: "2026-11-07T09:00:00.000Z",
             warnings: ["VETO_LOW_REVIEW"],
             score: {
               d: 5,
@@ -124,6 +132,7 @@ function makeMultiMemberPhaseData(): PhaseDeclarationData {
             purpose: "Bekleyen gizli kayıt — beyana girmemeli",
             tool: "chatgpt",
             status: "pending_review",
+            createdAt: "2026-11-08T09:00:00.000Z",
           }),
         ],
       },
@@ -132,6 +141,7 @@ function makeMultiMemberPhaseData(): PhaseDeclarationData {
         title: "Elle çizilen mimari diyagram",
         highRisk: false,
         noAiUsed: true,
+        createdAt: "2026-11-03T09:00:00.000Z",
         records: [],
       },
     ],
@@ -183,34 +193,103 @@ function createFakeDeclarationService(
   };
 }
 
-describe("T9: DOMPurify ile zararlı girdi temizliği", () => {
-  it("script, img onerror ve iframe etiketlerini çıktıdan temizler", () => {
-    expect(sanitizeText("<script>alert('xss')</script>Güvenli metin")).toBe(
-      "Güvenli metin"
+describe("T9: Markdown kaçışı, alıntı bloğu ve içerik koruması", () => {
+  it("kod ve matematik ifadelerini bozmadan kaçışlar; <script> ve HTML etiketlerini etkisizleştirir", () => {
+    expect(escapeMarkdown("Array<string> döndür")).toBe(
+      "Array\\<string\\> döndür"
     );
-    expect(sanitizeText('<img src="x" onerror="alert(1)">Kanıt')).toBe("Kanıt");
-    expect(
-      sanitizeText('<iframe src="http://169.254.169.254"></iframe>Özet')
-    ).toBe("Özet");
+    expect(escapeMarkdown("x<y")).toBe("x\\<y");
+    expect(escapeMarkdown("R < 4 ve D > 2")).toBe("R \\< 4 ve D \\> 2");
+    expect(escapeMarkdown("<script>alert('xss')</script>Güvenli")).toBe(
+      "\\<script\\>alert('xss')\\</script\\>Güvenli"
+    );
+    expect(escapeMarkdown('<img src="x" onerror="alert(1)">')).toBe(
+      '\\<img src="x" onerror="alert(1)"\\>'
+    );
   });
 
-  it("Markdown beyan çıktısında zararlı HTML/script kalmaz", () => {
+  it("çok satırlı girdiyi alıntı bloğuna alır; satır başı ## ve - yapıyı bozamaz", () => {
+    expect(formatBlockText("satır1\n## Sahte başlık\n- sahte madde")).toEqual([
+      "> satır1",
+      "> \\#\\# Sahte başlık",
+      "> \\- sahte madde",
+    ]);
+  });
+
+  it("Markdown beyan çıktısında kullanıcı metni bozulmaz ve başlık/HTML enjeksiyonu oluşmaz", () => {
     const data = makeMultiMemberPhaseData();
-    data.tasks[0].title = '<script>alert(1)</script>Güvenli Görev';
+    data.tasks[0].title = "Array<string> görevi";
     data.tasks[0].records[0].prompt =
-      '<img src=x onerror=alert("xss")>Temiz komut';
-    data.tasks[0].records[0].score!.dReason =
-      "<svg onload=alert(1)></svg>Gerekçe metni";
+      "R < 4 ve D > 2 için x<y kontrolü\n## Sahte başlık\n<script>alert(1)</script>";
 
     const { markdown } = renderMarkdownDeclaration(data);
 
-    expect(markdown).not.toContain("<script");
-    expect(markdown).not.toContain("<img");
-    expect(markdown).not.toContain("onerror=");
-    expect(markdown).not.toContain("<svg");
-    expect(markdown).toContain("Güvenli Görev");
-    expect(markdown).toContain("Temiz komut");
-    expect(markdown).toContain("Gerekçe metni");
+    expect(markdown).toContain("Array\\<string\\> görevi");
+    expect(markdown).toContain("> R \\< 4 ve D \\> 2 için x\\<y kontrolü");
+    expect(markdown).toContain("> \\#\\# Sahte başlık");
+    expect(markdown).toContain("> \\<script\\>alert(1)\\</script\\>");
+    expect(markdown).not.toContain("\n## Sahte başlık");
+    expect(markdown).not.toContain("<script>");
+    expect(markdown).not.toContain("&lt;");
+  });
+});
+
+describe("Deterministik sıralama ve başlık hiyerarşisi", () => {
+  it("görevleri ve kayıtları createdAt + id ile, üyeleri rol ve ad ile sıralar", () => {
+    const data = makeMultiMemberPhaseData();
+    // Ters sırada görev ve kayıt ver
+    data.tasks = [
+      {
+        id: "40000000-0000-4000-8000-000000000002",
+        title: "İkinci görev",
+        highRisk: false,
+        noAiUsed: true,
+        createdAt: "2026-11-05T10:00:00.000Z",
+        records: [],
+      },
+      {
+        id: "40000000-0000-4000-8000-000000000001",
+        title: "Birinci görev",
+        highRisk: false,
+        noAiUsed: false,
+        createdAt: "2026-11-01T10:00:00.000Z",
+        records: [
+          makeRecord({
+            id: "50000000-0000-4000-8000-000000000002",
+            purpose: "İkinci kayıt",
+            createdAt: "2026-11-02T12:00:00.000Z",
+          }),
+          makeRecord({
+            id: "50000000-0000-4000-8000-000000000001",
+            purpose: "Birinci kayıt",
+            createdAt: "2026-11-02T08:00:00.000Z",
+          }),
+        ],
+      },
+    ];
+
+    const { markdown } = renderMarkdownDeclaration(data);
+
+    // Lider üyeden önce gelir
+    expect(markdown.indexOf("- Deniz Lider (Lider)")).toBeLessThan(
+      markdown.indexOf("- Ege Üye (Üye)")
+    );
+    // Görevler createdAt sırasıyla numaralanır
+    expect(
+      markdown.indexOf("## İş / Görev 1 için DIR Beyanı — Birinci görev")
+    ).toBeGreaterThan(-1);
+    expect(
+      markdown.indexOf("## İş / Görev 2 için DIR Beyanı — İkinci görev")
+    ).toBeGreaterThan(-1);
+    // Kayıtlar createdAt sırasıyla gelir
+    expect(markdown.indexOf("> Birinci kayıt")).toBeLessThan(
+      markdown.indexOf("> İkinci kayıt")
+    );
+    // Başlık hiyerarşisi: h2 Görev → h3 Kayıt → h4 Süreç Özeti / Gerekçeler / Skor
+    expect(markdown).toContain("### Kayıt 1 —");
+    expect(markdown).toContain("#### Süreç Özeti");
+    expect(markdown).toContain("#### D / I / R Gerekçeleri");
+    expect(markdown).toContain("#### Skor ve Bant");
   });
 });
 
@@ -254,17 +333,18 @@ describe("TC-15 & TC-22: DIR V2 Markdown beyanı ve API kontratı", () => {
     // V2 şablon başlıkları (R-20, UC-06)
     expect(md).toContain("# DIR (Yapay Zeka) Kullanım Beyanı");
     expect(md).toContain("## İş / Görev 1 için DIR Beyanı");
-    expect(md).toContain("### Süreç Özeti");
-    expect(md).toContain("### D / I / R Gerekçeleri");
-    expect(md).toContain("### Skor ve Bant");
+    expect(md).toContain("### Kayıt 1 —");
+    expect(md).toContain("#### Süreç Özeti");
+    expect(md).toContain("#### D / I / R Gerekçeleri");
+    expect(md).toContain("#### Skor ve Bant");
     expect(md).toContain("## Kullanılan YZ Araçları (Kaynakça)");
     expect(md).toContain("## Öğrenme Soruları");
     expect(md).toContain("## Taahhütname");
 
     // 3 onaylı kayıt dahil, 1 bekleyen hariç + uyarı
-    expect(md).toContain("Onaylı kayıt 1");
-    expect(md).toContain("Onaylı kayıt 2");
-    expect(md).toContain("Onaylı kayıt 3 (vetolu)");
+    expect(md).toContain("> Onaylı kayıt 1");
+    expect(md).toContain("> Onaylı kayıt 2");
+    expect(md).toContain("> Onaylı kayıt 3 (vetolu)");
     expect(md).toContain("VETO_LOW_REVIEW");
     expect(md).not.toContain("Bekleyen gizli kayıt");
     expect(md).toContain("beyana dahil edilmeyen 1 bekleyen kayıt vardır");
@@ -343,11 +423,11 @@ describe("TC-15 & TC-22: DIR V2 Markdown beyanı ve API kontratı", () => {
       .expect(200);
 
     expect(exportRes.headers["x-pending-records"]).toBe("0");
-    expect(exportRes.text).toContain("Tek üye bekleyen kaydı");
+    expect(exportRes.text).toContain("> Tek üye bekleyen kaydı");
     expect(exportRes.text).toContain("onaysız");
   });
 
-  it("yetki ve kontrat kontrolleri: oturumsuz 401, üye olmayan 404 (T6), lider olmayan 403, pdf 422", async () => {
+  it("yetki, kontrat ve T10 zaman aşımı kontrolleri", async () => {
     const data = makeMultiMemberPhaseData();
     const app = createApp({
       config: CONFIG,
@@ -384,5 +464,30 @@ describe("TC-15 & TC-22: DIR V2 Markdown beyanı ve API kontratı", () => {
       .set("Cookie", cookieFor(LEAD_ID))
       .expect(422);
     expect(invalidFormatRes.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("T10: dışa aktarma belirlenen zaman aşımını aşarsa hata döner", async () => {
+    const slowService: DeclarationService = {
+      async getSummary() {
+        return { approved: 0, pending: 0, unreviewedIncluded: 0, noAiTasks: 0 };
+      },
+      async exportMarkdown() {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        throw new Error("Bu satıra ulaşılmamalı");
+      },
+    };
+
+    const miniApp = express();
+    miniApp.use((req, _res, next) => {
+      req.userId = LEAD_ID;
+      next();
+    });
+    miniApp.use("/api", createDeclarationRouter(slowService, { timeoutMs: 20 }));
+    miniApp.use(errorHandler);
+
+    const res = await request(miniApp)
+      .get(`/api/teams/${TEAM_ID}/declaration?phaseId=${PHASE_ID}&format=markdown`)
+      .expect(500);
+    expect(res.body.code).toBe("INTERNAL_ERROR");
   });
 });

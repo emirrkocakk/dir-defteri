@@ -1,4 +1,3 @@
-import DOMPurify from "isomorphic-dompurify";
 import type { TeamRole } from "../teams/teamService.js";
 
 export type AiTool = "claude" | "chatgpt" | "copilot" | "gemini" | "other";
@@ -47,6 +46,7 @@ export interface DeclarationRecord {
   status: RecordStatus;
   warnings: readonly string[];
   score: DeclarationScore | null;
+  createdAt?: string | Date;
 }
 
 export interface DeclarationTask {
@@ -55,6 +55,7 @@ export interface DeclarationTask {
   highRisk: boolean;
   noAiUsed: boolean;
   records: DeclarationRecord[];
+  createdAt?: string | Date;
 }
 
 export interface PhaseDeclarationData {
@@ -105,14 +106,69 @@ const ROLE_LABELS: Record<TeamRole, string> = {
   evaluator: "Değerlendirici",
 };
 
+const ROLE_ORDER: Record<TeamRole, number> = {
+  lead: 0,
+  member: 1,
+  evaluator: 2,
+};
+
+const MARKDOWN_SPECIAL = /([\\<>#*_`[\]~|])/g;
+
 /**
- * Kullanıcı metnindeki zararlı HTML/script içeriklerini DOMPurify ile temizler (T9).
+ * Kullanıcı metnini bozmadan Markdown/HTML özel karakterlerini kaçışlar (T9).
+ * Kod parçacıkları (`Array<string>`, `x<y`, `R < 4`) olduğu gibi korunur;
+ * HTML etiketleri (`<script>`) ve başlık/biçim enjeksiyonu etkisizleştirilir.
  */
-export function sanitizeText(value: string): string {
-  return DOMPurify.sanitize(value, {
-    ALLOWED_TAGS: [],
-    ALLOWED_ATTR: [],
-  }).trim();
+export function escapeMarkdown(value: string): string {
+  return value.replace(MARKDOWN_SPECIAL, "\\$1");
+}
+
+function escapeLineStart(line: string): string {
+  return line.replace(/^(\s*)([-+])(\s+)/, "$1\\$2$3");
+}
+
+/** Tek satırlık başlık/alan değerlerini kaçışlar ve satır sonlarını boşluğa çevirir. */
+export function formatInlineText(value: string): string {
+  const collapsed = value.replace(/\r\n|\r|\n/g, " ").trim();
+  return escapeMarkdown(collapsed);
+}
+
+/** Çok satırlı kullanıcı metnini kaçışlayıp Markdown alıntı bloğuna (`> `) alır. */
+export function formatBlockText(value: string, fallback = "Belirtilmedi"): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return [`> ${fallback}`];
+  }
+  return trimmed
+    .split(/\r\n|\r|\n/)
+    .map((line) => `> ${escapeLineStart(escapeMarkdown(line))}`);
+}
+
+function timestampKey(value?: string | Date): string {
+  if (!value) return "";
+  if (value instanceof Date) return value.toISOString();
+  return value;
+}
+
+function compareByCreatedAtThenId(
+  a: { createdAt?: string | Date; id: string },
+  b: { createdAt?: string | Date; id: string }
+): number {
+  const timeDiff = timestampKey(a.createdAt).localeCompare(
+    timestampKey(b.createdAt)
+  );
+  if (timeDiff !== 0) return timeDiff;
+  return a.id.localeCompare(b.id);
+}
+
+function sortMembers(members: DeclarationMember[]): DeclarationMember[] {
+  return [...members].sort((a, b) => {
+    const roleDiff = ROLE_ORDER[a.role] - ROLE_ORDER[b.role];
+    if (roleDiff !== 0) return roleDiff;
+    const nameDiff = a.name.localeCompare(b.name, "tr");
+    if (nameDiff !== 0) return nameDiff;
+    return a.userId.localeCompare(b.userId);
+  });
 }
 
 function bandLabel(dirPercent: number): string {
@@ -124,7 +180,7 @@ function bandLabel(dirPercent: number): string {
 
 function toolDisplayName(tool: AiTool, toolOther?: string | null): string {
   if (tool === "other" && toolOther) {
-    return sanitizeText(toolOther);
+    return formatInlineText(toolOther);
   }
   return TOOL_LABELS[tool];
 }
@@ -151,6 +207,7 @@ function hasEligiblePeerReviewer(
 
 /**
  * FR-11, R-08 ve R-17 kurallarına göre fazdaki kayıtları sınıflandırır.
+ * Görevler ve kayıtlar tekrarlanabilir sıra için `createdAt` + `id` ile sıralanır.
  */
 export function classifyPhaseRecords(
   data: PhaseDeclarationData
@@ -162,14 +219,16 @@ export function classifyPhaseRecords(
     noAiTasks: 0,
   };
   const includedByTask = new Map<string, IncludedRecord[]>();
+  const sortedTasks = [...data.tasks].sort(compareByCreatedAtThenId);
 
-  for (const task of data.tasks) {
+  for (const task of sortedTasks) {
     if (task.noAiUsed) {
       summary.noAiTasks += 1;
       continue;
     }
+    const sortedRecords = [...task.records].sort(compareByCreatedAtThenId);
     const included: IncludedRecord[] = [];
-    for (const record of task.records) {
+    for (const record of sortedRecords) {
       classifySingleRecord(record, data.members, summary, included);
     }
     includedByTask.set(task.id, included);
@@ -201,19 +260,23 @@ function classifySingleRecord(
   summary.pending += 1;
 }
 
+function formatLabeledBlock(label: string, value: string): string[] {
+  return [`**${label}:**`, ...formatBlockText(value), ""];
+}
+
 function formatScoreLines(record: DeclarationRecord): string[] {
   if (!record.score) {
-    return ["### Skor ve Bant", "- Puanlanmamış kayıt."];
+    return ["#### Skor ve Bant", "- Puanlanmamış kayıt."];
   }
   const { d, i, r, dReason, iReason, rReason, dirPercent, vetoed } =
     record.score;
   const lines = [
-    "### D / I / R Gerekçeleri",
-    `- **D (${d}/5):** ${sanitizeText(dReason)}`,
-    `- **I (${i}/5):** ${sanitizeText(iReason)}`,
-    `- **R (${r}/5):** ${sanitizeText(rReason)}`,
+    "#### D / I / R Gerekçeleri",
     "",
-    "### Skor ve Bant",
+    ...formatLabeledBlock(`D (${d}/5)`, dReason),
+    ...formatLabeledBlock(`I (${i}/5)`, iReason),
+    ...formatLabeledBlock(`R (${r}/5)`, rReason),
+    "#### Skor ve Bant",
     `- **DIR%:** ${dirPercent} · ${bandLabel(dirPercent)}`,
   ];
 
@@ -232,21 +295,19 @@ function formatRecordSection(item: IncludedRecord, index: number): string[] {
     ? "onaysız (R-08: onaylayabilecek başka üye yok)"
     : "Onaylı";
   const toolName = toolDisplayName(record.tool, record.toolOther);
-  const intervention = sanitizeText(record.humanIntervention) || "Belirtilmedi";
-  const evidence = sanitizeText(record.verificationEvidence) || "Belirtilmedi";
 
   return [
-    `#### Kayıt ${index + 1} — ${toolName} [${statusTag}]`,
+    `### Kayıt ${index + 1} — ${toolName} [${statusTag}]`,
     "",
-    "### Süreç Özeti",
-    `- **Kayıt sahibi:** ${sanitizeText(record.ownerName)}`,
+    "#### Süreç Özeti",
+    `- **Kayıt sahibi:** ${formatInlineText(record.ownerName)}`,
     `- **Kullanılan araç:** ${toolName}`,
-    `- **Amaç:** ${sanitizeText(record.purpose)}`,
-    `- **Komut / Yönlendirme:** ${sanitizeText(record.prompt)}`,
-    `- **Çıktı özeti:** ${sanitizeText(record.outputSummary)}`,
-    `- **İnsan müdahalesi:** ${intervention}`,
-    `- **Doğrulama kanıtı:** ${evidence}`,
     "",
+    ...formatLabeledBlock("Amaç", record.purpose),
+    ...formatLabeledBlock("Komut / Yönlendirme", record.prompt),
+    ...formatLabeledBlock("Çıktı özeti", record.outputSummary),
+    ...formatLabeledBlock("İnsan müdahalesi", record.humanIntervention),
+    ...formatLabeledBlock("Doğrulama kanıtı", record.verificationEvidence),
     ...formatScoreLines(record),
     "",
   ];
@@ -259,7 +320,7 @@ function formatTaskSection(
 ): string[] {
   const riskTag = task.highRisk ? " *(Yüksek riskli)*" : "";
   const lines = [
-    `## İş / Görev ${index + 1} için DIR Beyanı — ${sanitizeText(task.title)}${riskTag}`,
+    `## İş / Görev ${index + 1} için DIR Beyanı — ${formatInlineText(task.title)}${riskTag}`,
     "",
   ];
 
@@ -315,24 +376,26 @@ export function renderMarkdownDeclaration(
 ): MarkdownExportResult {
   const { summary, includedByTask } = classifyPhaseRecords(data);
   const usedTools = collectUsedTools(includedByTask);
-  const memberLines = data.members.map(
-    (m) => `- ${sanitizeText(m.name)} (${ROLE_LABELS[m.role]})`
+  const sortedMembers = sortMembers(data.members);
+  const sortedTasks = [...data.tasks].sort(compareByCreatedAtThenId);
+  const memberLines = sortedMembers.map(
+    (m) => `- ${formatInlineText(m.name)} (${ROLE_LABELS[m.role]})`
   );
 
   const lines: string[] = [
     "# DIR (Yapay Zeka) Kullanım Beyanı",
     "",
-    `- **Ekip:** ${sanitizeText(data.team.name)}`,
-    `- **Ders / Dönem:** ${sanitizeText(data.team.course)} · ${sanitizeText(data.team.term)}`,
-    `- **Faz:** Faz ${data.phase.number} — ${sanitizeText(data.phase.name)} (${data.phase.startDate} – ${data.phase.endDate})`,
+    `- **Ekip:** ${formatInlineText(data.team.name)}`,
+    `- **Ders / Dönem:** ${formatInlineText(data.team.course)} · ${formatInlineText(data.team.term)}`,
+    `- **Faz:** Faz ${data.phase.number} — ${formatInlineText(data.phase.name)} (${data.phase.startDate} – ${data.phase.endDate})`,
     "",
-    "### Ekip Üyeleri",
+    "## Ekip Üyeleri",
     ...memberLines,
     "",
     ...formatSummaryBlock(summary),
   ];
 
-  for (const [index, task] of data.tasks.entries()) {
+  for (const [index, task] of sortedTasks.entries()) {
     const included = includedByTask.get(task.id) ?? [];
     lines.push(...formatTaskSection(task, index, included));
   }

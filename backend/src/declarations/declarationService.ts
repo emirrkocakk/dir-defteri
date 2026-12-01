@@ -31,6 +31,12 @@ function dateOnly(value: unknown): string {
   throw new Error("Veritabanından geçersiz faz tarihi döndü.");
 }
 
+function isoString(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "string") return value;
+  return "";
+}
+
 async function loadTeamMembers(
   db: Db,
   teamId: string
@@ -38,28 +44,31 @@ async function loadTeamMembers(
   const memberships = await db.orm.public.Membership.select("userId", "role")
     .where({ teamId })
     .all();
+  if (memberships.length === 0) return [];
 
-  return Promise.all(
-    memberships.map(async (membership) => {
-      const user = await db.orm.public.User.select("id", "name")
-        .where({ id: membership.userId })
-        .first();
-      if (!user) throw new Error("Ekip üyeliğinin kullanıcısı bulunamadı.");
-      return {
-        userId: user.id,
-        name: user.name,
-        role: membership.role,
-      };
-    })
-  );
+  const userIds = memberships.map((m) => m.userId);
+  const users = await db.orm.public.User.select("id", "name")
+    .where((u) => u.id.in(userIds))
+    .all();
+  const userMap = new Map(users.map((u) => [u.id, u.name]));
+
+  return memberships.map((membership) => {
+    const name = userMap.get(membership.userId);
+    if (!name) throw new Error("Ekip üyeliğinin kullanıcısı bulunamadı.");
+    return {
+      userId: membership.userId,
+      name,
+      role: membership.role,
+    };
+  });
 }
 
-async function loadScore(
+async function loadScoresByRecordId(
   db: Db,
-  recordId: string,
   teamId: string
-): Promise<DeclarationScore | null> {
-  const score = await db.orm.public.Score.select(
+): Promise<Map<string, DeclarationScore>> {
+  const rows = await db.orm.public.Score.select(
+    "recordId",
     "d",
     "i",
     "r",
@@ -69,36 +78,70 @@ async function loadScore(
     "dirPercent",
     "vetoed"
   )
-    .where({ recordId, teamId })
-    .first();
-  return score ?? null;
-}
-
-async function loadTaskRecords(
-  db: Db,
-  teamId: string,
-  taskId: string,
-  memberNames: Map<string, string>
-): Promise<DeclarationRecord[]> {
-  const rows = await db.orm.public.AiRecord.select(
-    "id",
-    "taskId",
-    "ownerId",
-    "tool",
-    "toolOther",
-    "purpose",
-    "prompt",
-    "outputSummary",
-    "humanIntervention",
-    "verificationEvidence",
-    "status",
-    "warnings"
-  )
-    .where({ teamId, taskId })
+    .where({ teamId })
     .all();
 
-  return Promise.all(
-    rows.map(async (row) => ({
+  return new Map(
+    rows.map((row) => [
+      row.recordId,
+      {
+        d: row.d,
+        i: row.i,
+        r: row.r,
+        dReason: row.dReason,
+        iReason: row.iReason,
+        rReason: row.rReason,
+        dirPercent: row.dirPercent,
+        vetoed: row.vetoed,
+      },
+    ])
+  );
+}
+
+async function loadPhaseTasks(
+  db: Db,
+  teamId: string,
+  phaseId: string,
+  memberNames: Map<string, string>
+): Promise<DeclarationTask[]> {
+  const taskRows = await db.orm.public.Task.select(
+    "id",
+    "title",
+    "highRisk",
+    "noAiUsed",
+    "createdAt"
+  )
+    .where({ teamId, phaseId })
+    .all();
+  if (taskRows.length === 0) return [];
+
+  const taskIds = new Set(taskRows.map((t) => t.id));
+  const [recordRows, scoresByRecordId] = await Promise.all([
+    db.orm.public.AiRecord.select(
+      "id",
+      "taskId",
+      "ownerId",
+      "tool",
+      "toolOther",
+      "purpose",
+      "prompt",
+      "outputSummary",
+      "humanIntervention",
+      "verificationEvidence",
+      "status",
+      "warnings",
+      "createdAt"
+    )
+      .where({ teamId })
+      .all(),
+    loadScoresByRecordId(db, teamId),
+  ]);
+
+  const recordsByTaskId = new Map<string, DeclarationRecord[]>();
+  for (const row of recordRows) {
+    if (!taskIds.has(row.taskId)) continue;
+    const list = recordsByTaskId.get(row.taskId) ?? [];
+    list.push({
       id: row.id,
       taskId: row.taskId,
       ownerId: row.ownerId,
@@ -112,40 +155,26 @@ async function loadTaskRecords(
       verificationEvidence: row.verificationEvidence,
       status: row.status,
       warnings: row.warnings ?? [],
-      score: await loadScore(db, row.id, teamId),
-    }))
-  );
-}
+      score: scoresByRecordId.get(row.id) ?? null,
+      createdAt: isoString(row.createdAt),
+    });
+    recordsByTaskId.set(row.taskId, list);
+  }
 
-async function loadPhaseTasks(
-  db: Db,
-  teamId: string,
-  phaseId: string,
-  memberNames: Map<string, string>
-): Promise<DeclarationTask[]> {
-  const rows = await db.orm.public.Task.select(
-    "id",
-    "title",
-    "highRisk",
-    "noAiUsed"
-  )
-    .where({ teamId, phaseId })
-    .all();
-
-  return Promise.all(
-    rows.map(async (row) => ({
-      id: row.id,
-      title: row.title,
-      highRisk: row.highRisk,
-      noAiUsed: row.noAiUsed,
-      records: await loadTaskRecords(db, teamId, row.id, memberNames),
-    }))
-  );
+  return taskRows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    highRisk: row.highRisk,
+    noAiUsed: row.noAiUsed,
+    createdAt: isoString(row.createdAt),
+    records: recordsByTaskId.get(row.id) ?? [],
+  }));
 }
 
 /**
  * Ekip kapsamlı (ADR-003, T6) Prisma DIR beyan servisi.
  * Üye olmayan kullanıcıya 404, lider olmayan üyeye 403 döner.
+ * Toplu sorgularla N+1 engellenir; sıralama formatter'da deterministik yapılır.
  */
 export function createPrismaDeclarationService(db: Db): DeclarationService {
   async function loadAuthorizedPhaseData(
@@ -167,22 +196,23 @@ export function createPrismaDeclarationService(db: Db): DeclarationService {
       );
     }
 
-    const team = await db.orm.public.Team.select("id", "name", "course", "term")
-      .where({ id: teamId })
-      .first();
+    const [team, phase] = await Promise.all([
+      db.orm.public.Team.select("id", "name", "course", "term")
+        .where({ id: teamId })
+        .first(),
+      db.orm.public.Phase.select(
+        "id",
+        "number",
+        "name",
+        "startDate",
+        "endDate"
+      )
+        .where({ id: phaseId, teamId })
+        .first(),
+    ]);
     if (!team) {
       throw new HttpError(404, "NOT_FOUND", "Kaynak bulunamadı.");
     }
-
-    const phase = await db.orm.public.Phase.select(
-      "id",
-      "number",
-      "name",
-      "startDate",
-      "endDate"
-    )
-      .where({ id: phaseId, teamId })
-      .first();
     if (!phase) {
       throw new HttpError(404, "NOT_FOUND", "Faz bulunamadı.");
     }

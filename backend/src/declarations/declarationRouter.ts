@@ -6,9 +6,32 @@ import type { DeclarationService } from "./declarationService.js";
 
 const EXPORT_WINDOW_MS = 15 * 60 * 1000;
 const EXPORT_MAX_REQUESTS = 30;
+const EXPORT_TIMEOUT_MS = 30_000;
 
 export interface DeclarationRouterOptions {
   maxExportsPerWindow?: number;
+  timeoutMs?: number;
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new HttpError(
+          500,
+          "INTERNAL_ERROR",
+          "Dışa aktarma işlemi zaman aşımına uğradı."
+        )
+      );
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([promise, timeoutPromise]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 export function createDeclarationRouter(
@@ -16,8 +39,9 @@ export function createDeclarationRouter(
   options: DeclarationRouterOptions = {}
 ): Router {
   const router = Router();
+  const timeoutMs = options.timeoutMs ?? EXPORT_TIMEOUT_MS;
 
-  // T10: Dışa aktarma ucu kullanıcı başına hız sınırıyla korunur.
+  // T10: Dışa aktarma ucu kullanıcı başına hız sınırı ve 30 sn zaman aşımıyla korunur.
   const exportLimiter = rateLimit({
     windowMs: EXPORT_WINDOW_MS,
     limit: options.maxExportsPerWindow ?? EXPORT_MAX_REQUESTS,
@@ -36,7 +60,7 @@ export function createDeclarationRouter(
     const phaseId = String(req.query.phaseId ?? "");
     const summary = await declarations.getSummary(
       sessionUserId(req),
-      req.params.teamId,
+      String(req.params.teamId),
       phaseId
     );
     res.status(200).json(summary);
@@ -54,10 +78,13 @@ export function createDeclarationRouter(
       );
     }
 
-    const exported = await declarations.exportMarkdown(
-      sessionUserId(req),
-      String(req.params.teamId),
-      phaseId
+    const exported = await withTimeout(
+      declarations.exportMarkdown(
+        sessionUserId(req),
+        String(req.params.teamId),
+        phaseId
+      ),
+      timeoutMs
     );
 
     res.setHeader("X-Pending-Records", String(exported.summary.pending));
