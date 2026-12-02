@@ -17,44 +17,67 @@ Tablo `npm run mccabe` ile üretilir (`scripts/mccabe.mjs`). Betik ESLint `compl
 ESLint, `&&`, `||`, `??`, `?:`, `if`, döngüler ve `case` etiketlerini birer karar noktası sayar;
 V(G) = karar noktası + 1. Çağrılan fonksiyonların içi (ör. `parseRating`) çağıranın değerine eklenmez.
 
-Ölçüm tarihi: 2 Aralık 2026, `develop` @ 98c5829.
+Ölçüm tarihi: 2 Aralık 2026, `develop` @ 23ecce8 (#48 frontend eksikleri ve #56 E2E dahil). Backend
+değerleri ilk ölçümle (`develop` @ 98c5829) aynı; frontend 183'ten 321 fonksiyona çıktı.
 
-| Modül                    | Fonksiyon sayısı | Ortalama V(G) | En yüksek V(G) | En karmaşık fonksiyon                                       | V(G) > 10 var mı |
-| ------------------------ | ---------------: | ------------: | -------------: | ----------------------------------------------------------- | ---------------- |
-| backend/src              |               15 |          3,20 |              8 | Function 'loadConfig' (config.ts:23)                        | Hayır            |
-| backend/src/auth         |               24 |          1,88 |              6 | Function 'verifySession' (session.ts:31)                    | Hayır            |
-| backend/src/db           |                1 |          6,00 |              6 | Function 'isUniqueViolation' (postgresErrors.ts:3)          | Hayır            |
-| backend/src/declarations |               62 |          2,11 |              8 | Async function 'loadPhaseTasks' (declarationService.ts:101) | Hayır            |
-| backend/src/http         |                6 |          3,17 |              9 | Arrow function (errors.ts:83)                               | Hayır            |
-| backend/src/records      |               62 |          2,68 |             10 | Async method 'reviewRecord' (recordService.ts:821)          | Hayır            |
-| backend/src/security     |                3 |          1,33 |              2 | Function 'redactSecrets' (secrets.ts:26)                    | Hayır            |
-| backend/src/tasks        |               23 |          2,74 |             10 | Async method 'setNoAiUsed' (taskService.ts:220)             | Hayır            |
-| backend/src/teams        |               59 |          1,73 |              6 | Async method 'createPhase' (teamService.ts:226)             | Hayır            |
-| **backend toplam**       |              255 |          2,29 |             10 | Async method 'reviewRecord' (recordService.ts:821)          | Hayır            |
-| frontend/src             |                3 |          1,33 |              2 | Async function 'mockBaslat' (main.tsx:9)                    | Hayır            |
-| frontend/src/api         |               10 |          2,10 |              4 | Function 'apiHatasiMi' (errors.ts:25)                       | Hayır            |
-| frontend/src/auth        |               12 |          1,67 |              3 | Arrow function (AuthProvider.tsx:32)                        | Hayır            |
-| frontend/src/components  |               44 |          2,59 |              8 | Function 'GorevSatiri' (EkipGorevleri.tsx:15)               | Hayır            |
-| frontend/src/dir         |                3 |          3,00 |              5 | Function 'aracAdi' (araclar.ts:12)                          | Hayır            |
-| frontend/src/pages       |              103 |          2,61 |             10 | Function 'TeamPage' (TeamPage.tsx:51)                       | Hayır            |
-| frontend/src/validation  |                8 |          3,50 |             10 | Function 'kayitFormuDogrula' (record.ts:21)                 | Hayır            |
-| **frontend toplam**      |              183 |          2,54 |             10 | Function 'TeamPage' (TeamPage.tsx:51)                       | Hayır            |
-| **Genel toplam**         |              438 |          2,39 |             10 | Async method 'reviewRecord' (recordService.ts:821)          | Hayır            |
+| Modül                    | Fonksiyon sayısı | Ortalama V(G) | En yüksek V(G) | En karmaşık fonksiyon                                            | V(G) > 10 var mı |
+| ------------------------ | ---------------: | ------------: | -------------: | ---------------------------------------------------------------- | ---------------- |
+| backend/src              |               15 |          3,20 |              8 | Function 'loadConfig' (config.ts:23)                             | Hayır            |
+| backend/src/auth         |               24 |          1,88 |              6 | Function 'verifySession' (session.ts:31)                         | Hayır            |
+| backend/src/db           |                1 |          6,00 |              6 | Function 'isUniqueViolation' (postgresErrors.ts:3)               | Hayır            |
+| backend/src/declarations |               62 |          2,11 |              8 | Async function 'loadPhaseTasks' (declarationService.ts:101)      | Hayır            |
+| backend/src/http         |                6 |          3,17 |              9 | Arrow function (errors.ts:83)                                    | Hayır            |
+| backend/src/records      |               62 |          2,68 |             10 | Async method 'reviewRecord' (recordService.ts:821)               | Hayır            |
+| backend/src/security     |                3 |          1,33 |              2 | Function 'redactSecrets' (secrets.ts:26)                         | Hayır            |
+| backend/src/tasks        |               23 |          2,74 |             10 | Async method 'setNoAiUsed' (taskService.ts:220)                  | Hayır            |
+| backend/src/teams        |               59 |          1,73 |              6 | Async method 'createPhase' (teamService.ts:226)                  | Hayır            |
+| **backend toplam**       |              255 |          2,29 |             10 | Async method 'reviewRecord' (recordService.ts:821)               | Hayır            |
+| frontend/src             |                3 |          1,33 |              2 | Async function 'mockBaslat' (main.tsx:9)                         | Hayır            |
+| frontend/src/api         |               10 |          2,10 |              4 | Function 'apiHatasiMi' (errors.ts:25)                            | Hayır            |
+| frontend/src/auth        |               12 |          1,67 |              3 | Arrow function (AuthProvider.tsx:32)                             | Hayır            |
+| frontend/src/components  |              119 |          2,29 |              9 | Function 'goster' (KayitGecmisi.tsx:48)                          | Hayır            |
+| frontend/src/dir         |                3 |          3,00 |              5 | Function 'aracAdi' (araclar.ts:12)                               | Hayır            |
+| frontend/src/pages       |              166 |          2,48 |             10 | Function 'DeclarationExportPage' (DeclarationExportPage.tsx:150) | Hayır            |
+| frontend/src/validation  |                8 |          3,50 |             10 | Function 'kayitFormuDogrula' (record.ts:21)                      | Hayır            |
+| **frontend toplam**      |              321 |          2,39 |             10 | Function 'DeclarationExportPage' (DeclarationExportPage.tsx:150) | Hayır            |
+| **Genel toplam**         |              576 |          2,35 |             10 | Async method 'reviewRecord' (recordService.ts:821)               | Hayır            |
 
 **En karmaşık 5 fonksiyon**
 
-| Sıra | Fonksiyon                    | Konum                                      | V(G) |
-| ---: | ---------------------------- | ------------------------------------------ | ---: |
-|    1 | Async method 'reviewRecord'  | `backend/src/records/recordService.ts:821` |   10 |
-|    2 | Async method 'setNoAiUsed'   | `backend/src/tasks/taskService.ts:220`     |   10 |
-|    3 | Function 'TeamPage'          | `frontend/src/pages/TeamPage.tsx:51`       |   10 |
-|    4 | Function 'kayitFormuDogrula' | `frontend/src/validation/record.ts:21`     |   10 |
-|    5 | Arrow function               | `backend/src/http/errors.ts:83`            |    9 |
+| Sıra | Fonksiyon                        | Konum                                              | V(G) |
+| ---: | -------------------------------- | -------------------------------------------------- | ---: |
+|    1 | Async method 'reviewRecord'      | `backend/src/records/recordService.ts:821`         |   10 |
+|    2 | Async method 'setNoAiUsed'       | `backend/src/tasks/taskService.ts:220`             |   10 |
+|    3 | Function 'DeclarationExportPage' | `frontend/src/pages/DeclarationExportPage.tsx:150` |   10 |
+|    4 | Function 'RecordFormPage'        | `frontend/src/pages/RecordFormPage.tsx:102`        |   10 |
+|    5 | Function 'kayitFormuDogrula'     | `frontend/src/validation/record.ts:21`             |   10 |
 
 ### Yorum
 
-> TODO (Abdurrahman Gökçen): En karmaşık 5 fonksiyon neden karmaşık, bakım ve test riski ne,
-> yeniden düzenleme gerekiyor mu. (Değerlendirme bölümü; ölçümler yukarıda.)
+> TODO (Abdurrahman Gökçen): Backend fonksiyonları (`reviewRecord`, `setNoAiUsed`) neden karmaşık,
+> bakım ve test riski ne, yeniden düzenleme gerekiyor mu.
+
+#### Frontend (Onur Özcan)
+
+Frontend'de 321 fonksiyonun ortalama V(G) değeri 2,39; 10'u aşan yok. En karmaşık 5'e giren üç frontend
+fonksiyonunun üçü de tam sınırda (V(G) = 10). Bu, tek bir yeni koşulun ESLint kontrolünü (K2) kıracağı
+anlamına gelir; yani NFR-05 eşiği bu fonksiyonlarda bir sonraki değişiklikte yeniden düzenlemeyi zorlar.
+
+Ortak sebep: React bileşenlerinde karar noktalarının çoğu iş kuralı değil, ekranın hangi durumda ne
+göstereceğidir. Erken dönüşler (hata, yükleniyor) ve JSX'teki koşullu gösterimler (`koşul && <Bileşen />`)
+birer karar sayılır; varsayılan parametre (`teamId = ''`) ve `?.` da ESLint'te birer karardır. Bileşen
+içindeki olay işleyicileri (`kaydet`, `gonder`) ayrı fonksiyon olduğu için bileşenin değerine eklenmez.
+
+| Fonksiyon                                   | Karar noktaları (+1 = V(G))                                                                                                                                                 | Test durumu                                                                                                                                                                                                 | Değerlendirme                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DeclarationExportPage` (beyanı dışa aktar) | `teamId = ''`; `if (hata)`; `if (!ekip \|\| !fazlar)` (2); lider değil uyarısı (`&&`); faz yok uyarısı (`&&` × 2); faz seçiliyse seçim ve beyan (`&&` × 2) → 9              | 7 bileşen testi: lider, lider olmayan, Markdown, PDF, 429 hatası. **"Bu ekipte henüz faz yok" yolunun testi yok.**                                                                                          | Kararlar düz bir sırada, iç içe değil; şimdilik bölmeye gerek yok. Yeni bir durum (ör. kapalı faz) eklenirse lider kısmı ayrı bir `LiderBeyanAlani` bileşenine taşınmalı.                                                                                                                                                   |
+| `RecordFormPage` (YZ kaydı formu)           | `taskId = ''`; iki erken dönüş; "Diğer" araç adı alanı; genel hata; gizli anahtar uyarısı; pasif devretme sorusu (`&&` × 2); kaydet düğmesinin yükleniyor durumu (`&&`) → 9 | 12 bileşen testi. İki onay akışı (FR-16 gizli anahtar, Karar 4B pasif devretme) ve ikisinin birlikte olduğu durum test ediliyor; incelemede bulunan "metin değişince onay düşmeli" hatası testle kapatıldı. | **En riskli olanı.** 8 ayrı durum değişkeni var ve iki onay akışı birbirini etkiliyor; yeni bir alan ya da onay sınırı aşar. Öneri: onay durumlarını (`pasifSor`, `pasifOnaylandi`, `gizliAlanlar`, `acknowledgeSecretWarning`) bir `useKayitOnaylari` kancasına (ya da `useReducer`) taşımak; bileşen yalnız ekranı çizer. |
+| `kayitFormuDogrula` (kayıt formu doğrulama) | Zorunlu alan döngüsü (`for`, `??`, `if`); uzunluk döngüsü (`for`, `??`, `if`); "Diğer" araç kuralı (`if`, `&&`, `?.`) → 9                                                   | Saf fonksiyon; zorunlu alan ve "Diğer" kuralı `RecordFormPage` testlerinden geçiyor. **10.000 karakter dalının testi yok** (arayüzdeki `maxLength` fazlasını yazmayı zaten engelliyor; savunmacı bir dal).  | Yüksek V(G) burada yanıltıcı: kurallar tablolarda (`ZORUNLU`, `UZUN_OLABILIR`) tutulduğu için yeni zorunlu alan eklemek V(G)'yi artırmaz. Yeniden düzenleme gerekmiyor; uzunluk dalı için küçük bir birim testi eklenebilir.                                                                                                |
+
+Sonuç: Frontend'de karmaşıklık büyük sayfa bileşenlerinde toplanıyor, iş kuralları ise `validation/` ve
+`dir/` altındaki küçük saf fonksiyonlarda (ortalama 3,0–3,5). Bakım riski asıl `RecordFormPage`'de; diğer
+ikisi sınırda olsa da düz ve test edilmiş. Bulunan iki test boşluğu (beyan sayfasında faz yok,
+doğrulamada uzunluk sınırı) düşük riskli, ayrı bir küçük PR'la kapatılabilir.
 
 ## 2. Elle hesap: `calculateDirScore` (`backend/src/dir.ts:65`)
 
