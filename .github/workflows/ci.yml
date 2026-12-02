@@ -93,6 +93,52 @@ jobs:
       - name: Imaji derle
         run: docker build -t dir-defteri:ci .
 
+  # F4-07 (#41, K4): uygulama tek komutla (docker compose) açılır, Playwright duman seti
+  # (@smoke: giris, kayit ekleme, puanlama, disa aktarma) gercek tarayicida kosar.
+  e2e-smoke:
+    name: Uctan uca duman testleri (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Kodu cek
+        uses: actions/checkout@v4
+
+      - name: Uygulamayi ac (docker compose)
+        run: docker compose up -d --build --wait
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Playwright ve Chromium kur
+        run: |
+          npm --prefix e2e ci
+          npm --prefix e2e exec -- playwright install --with-deps chromium
+
+      - name: Duman seti
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: npm --prefix e2e run test:smoke
+
+      - name: Uygulama gunlugu (basarisizsa)
+        if: failure()
+        run: docker compose logs app --tail 200
+
+      # Basarisiz testin adim adim izi: npx playwright show-trace <trace.zip>
+      - name: Playwright raporu ve izleri
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
+
+      - name: Bagimlilik guvenlik taramasi (e2e)
+        run: npm --prefix e2e audit --audit-level=high
+
   secret-scan:
     name: Gizli Anahtar Taramasi
     runs-on: ubuntu-latest
