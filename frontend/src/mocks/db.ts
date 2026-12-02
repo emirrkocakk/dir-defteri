@@ -1,4 +1,8 @@
 import type { AiRecord, Phase, Task, TeamSummary, User } from '../api/client'
+import type { components } from '../api/schema'
+
+/** Denetim kaydı (FR-14); sahte veride hangi kayda ait olduğu da tutulur. */
+export type MockGecmis = components['schemas']['HistoryEntry'] & { recordId: string }
 
 // Yalnız geliştirme ve test için sahte veri. Tüm kişiler ve adresler uydurmadır;
 // gerçek kişisel veri eklemeyin (CONTRIBUTING.md → Yapılmaması gerekenler).
@@ -20,6 +24,8 @@ interface MockDurum {
   hataliDenemeler: Record<string, number[]>
   /** Davet bağlantıları (UC-01, FR-02): tek kullanımlık, 7 gün geçerli */
   davetler: MockDavet[]
+  /** Kayıt geçmişi (FR-14), eskiden yeniye */
+  gecmis: MockGecmis[]
 }
 
 export interface MockDavet {
@@ -144,6 +150,23 @@ export const SURESI_DOLMUS_DAVET = {
   kullanildi: false,
 } satisfies MockDavet
 
+function gecmisOrnegi(
+  no: string,
+  action: MockGecmis['action'],
+  createdAt: string,
+  changes?: MockGecmis['changes'],
+): MockGecmis {
+  return {
+    id: `eeeeeeee-0000-4000-8000-0000000000${no}`,
+    recordId: BEKLEYEN_KAYIT.id,
+    actorId: EKIP_ARKADASI.id,
+    actorName: EKIP_ARKADASI.name,
+    action,
+    createdAt,
+    ...(changes ? { changes } : {}),
+  }
+}
+
 const kopya = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 
 function baslangic(): MockDurum {
@@ -191,13 +214,20 @@ function baslangic(): MockDurum {
     oturum: null,
     hataliDenemeler: {},
     davetler: [kopya(SURESI_DOLMUS_DAVET)],
+    gecmis: [
+      gecmisOrnegi('01', 'created', '2026-11-25T09:00:00Z'),
+      gecmisOrnegi('02', 'scored', '2026-11-25T09:10:00Z', {
+        dirPercent: { from: null, to: 51 },
+      }),
+      gecmisOrnegi('03', 'submitted', '2026-11-25T09:30:00Z'),
+    ],
   }
 }
 
 // Tarayıcıdaki mock modunda sayfa yenilense de sahte oturum kaybolmasın diye durum
 // sessionStorage'da tutulur. Bu yalnız MSW'nin kendi sahte veritabanıdır; uygulama kodu
 // hiçbir oturum bilgisini tarayıcı depolamasına yazmaz.
-const ANAHTAR = 'dir-defteri-mock-db-v7'
+const ANAHTAR = 'dir-defteri-mock-db-v8'
 const kalici = import.meta.env.MODE === 'mock' && typeof sessionStorage !== 'undefined'
 
 function yukle(): MockDurum {

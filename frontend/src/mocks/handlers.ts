@@ -11,7 +11,7 @@ import type {
   ScoreInput,
   Team,
 } from '../api/client'
-import { db, disaAc, type MockDavet } from './db'
+import { db, disaAc, type MockDavet, type MockGecmis } from './db'
 import { puanHesapla } from './dir'
 
 // openapi.yaml'daki uçların sahte karşılıkları. Durum kodları ve hata kodları kontrata uyar;
@@ -268,6 +268,7 @@ export const handlers = [
     }
     const kayit = yeniKayit(g, gorev.id, k, gizliAlanlar.length > 0)
     db.get().kayitlar.push(kayit)
+    gecmiseYaz(kayit.id, k, 'created')
     db.kaydet()
     return HttpResponse.json(kayit, { status: 201 })
   }),
@@ -280,6 +281,19 @@ export const handlers = [
     return kayit ? HttpResponse.json(kayit) : bulunamadi()
   }),
 
+  http.get(`${API}/ai-records/:recordId/history`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const kayit = erisilebilirKayit(k.id, String(params.recordId))
+    if (!kayit) return bulunamadi()
+    const gecmis = db
+      .get()
+      .gecmis.filter((h) => h.recordId === kayit.id)
+      .map((h) => ({ ...h, recordId: undefined }))
+    return HttpResponse.json(gecmis)
+  }),
+
   http.put(`${API}/ai-records/:recordId/score`, async ({ params, request }) => {
     await delay()
     const k = oturumdakiKullanici()
@@ -290,7 +304,10 @@ export const handlers = [
     const g = (await request.json()) as ScoreInput
     const detay = puanHatalari(g)
     if (detay.length) return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', detay)
+    const onceki = kayit.score?.dirPercent ?? null
     puanUygula(kayit, g)
+    gecmiseYaz(kayit.id, k, 'scored', { dirPercent: { from: onceki, to: kayit.score?.dirPercent } })
+    if (kayit.warnings.includes('APPROVAL_RESET')) gecmiseYaz(kayit.id, k, 'approval_reset')
     db.kaydet()
     return HttpResponse.json(kayit)
   }),
@@ -308,6 +325,7 @@ export const handlers = [
     }
     kayit.status = 'pending_review'
     kayit.updatedAt = new Date().toISOString()
+    gecmiseYaz(kayit.id, k, 'submitted')
     db.kaydet()
     return HttpResponse.json(kayit)
   }),
@@ -346,6 +364,7 @@ export const handlers = [
     kayit.reviewerId = k.id
     kayit.reviewComment = g.decision === 'approve' ? null : (g.comment ?? null)
     kayit.updatedAt = new Date().toISOString()
+    gecmiseYaz(kayit.id, k, kayit.status === 'approved' ? 'approved' : 'changes_requested')
     db.kaydet()
     return HttpResponse.json(kayit)
   }),
@@ -528,6 +547,24 @@ function ekipAyrintisi(kullaniciId: string, ekipId: string): Team | undefined {
     members,
     warnings: sayilan < 5 ? ['TEAM_INCOMPLETE'] : [],
   }
+}
+
+/** FR-14: her değişiklik geçmişe yazılır (T5). IP adresi tutulmaz (NFR-07). */
+function gecmiseYaz(
+  recordId: string,
+  kisi: { id: string; name: string },
+  action: MockGecmis['action'],
+  changes?: MockGecmis['changes'],
+) {
+  db.get().gecmis.push({
+    id: crypto.randomUUID(),
+    recordId,
+    actorId: kisi.id,
+    actorName: kisi.name,
+    action,
+    createdAt: new Date().toISOString(),
+    ...(changes ? { changes } : {}),
+  })
 }
 
 const bulunamadi = () => hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')

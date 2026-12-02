@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { api, type AiRecord, type ScoreInput, type Task } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
@@ -74,6 +74,9 @@ function KayitOzeti({ kayit }: { kayit: AiRecord }) {
         </span>
       </div>
       <p className="text-slate-600">{kayit.purpose}</p>
+      <Link to={`/kayitlar/${kayit.id}`} className="text-marka-700 hover:underline">
+        Ayrıntı ve geçmiş →
+      </Link>
       {kayit.warnings.includes('PASSIVE_DELEGATION') && (
         <p className="text-amber-800">Bu kayıt pasif devretme olarak işaretlendi.</p>
       )}

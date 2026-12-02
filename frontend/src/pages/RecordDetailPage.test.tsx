@@ -73,3 +73,52 @@ describe('Kayıt ayrıntısı', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Aradığınız kayıt bulunamadı.')
   })
 })
+
+describe('Kayıt geçmişi (FR-14)', () => {
+  it('kimin ne zaman ne yaptığını eskiden yeniye gösterir', async () => {
+    db.get().oturum = DEMO_KULLANICI.id
+    uygulamayiAc(`/kayitlar/${BEKLEYEN_KAYIT.id}`)
+    const liste = await screen.findByRole('list', { name: 'Kayıt geçmişi' })
+    const olaylar = Array.from(liste.children) as HTMLElement[]
+    expect(olaylar.map((o) => o.querySelector('p')?.textContent)).toEqual([
+      `${EKIP_ARKADASI.name} kaydı oluşturdu`,
+      `${EKIP_ARKADASI.name} puanladı`,
+      `${EKIP_ARKADASI.name} onaya gönderdi`,
+    ])
+    expect(olaylar[1]).toHaveTextContent('DIR skoru: — → 51')
+  })
+
+  it('onaylayınca geçmişe "onayladı" eklenir', async () => {
+    db.get().oturum = DEMO_KULLANICI.id
+    const { user } = uygulamayiAc(`/ekipler/${DEMO_GOREV.teamId}/onay`)
+    await user.click(await screen.findByRole('button', { name: 'İncele' }))
+    await user.click(screen.getByRole('button', { name: 'Onayla' }))
+    await screen.findByText('Kayıt onaylandı.')
+    expect(db.get().gecmis.at(-1)).toMatchObject({
+      recordId: BEKLEYEN_KAYIT.id,
+      actorId: DEMO_KULLANICI.id,
+      action: 'approved',
+    })
+  })
+
+  it('kendi kaydını oluşturup puanlayınca puanlama sayfasından geçmişine ulaşır', async () => {
+    db.get().oturum = DEMO_KULLANICI.id
+    const { user } = uygulamayiAc(`/gorevler/${DEMO_GOREV.id}/kayit/yeni`)
+    await user.type(await screen.findByLabelText('Amaç'), 'Test')
+    await user.type(screen.getByLabelText("YZ'ye ne istedin (istem)"), 'Test yaz')
+    await user.type(screen.getByLabelText('Ne üretti (çıktı özeti)'), '3 test')
+    await user.type(screen.getByLabelText('Senin müdahalen'), 'Düzelttim')
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    for (const ad of ['D · Keşif', 'I · Etkileşim', 'R · Gözden geçirme']) {
+      await user.click(await screen.findByRole('radio', { name: `${ad}: 4` }))
+      await user.type(screen.getByLabelText(`${ad} gerekçesi`), 'Somut gerekçe')
+    }
+    await user.click(screen.getByRole('button', { name: 'Puanı kaydet' }))
+    await screen.findByRole('region', { name: 'DIR skoru' })
+    await user.click(screen.getByRole('link', { name: 'Ayrıntı ve geçmiş →' }))
+    const liste = await screen.findByRole('list', { name: 'Kayıt geçmişi' })
+    expect(liste).toHaveTextContent(`${DEMO_KULLANICI.name} kaydı oluşturdu`)
+    expect(liste).toHaveTextContent(`${DEMO_KULLANICI.name} puanladı`)
+    expect(liste).toHaveTextContent('DIR skoru: — → ')
+  })
+})

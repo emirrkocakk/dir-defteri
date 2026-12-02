@@ -4,6 +4,7 @@ import { api, type AiRecord, type Task } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
 import { GorevBasligi } from '../components/GorevBasligi'
+import { KayitGecmisi } from '../components/KayitGecmisi'
 import { SonucKarti } from '../components/SonucKarti'
 import { Uyari, Yukleniyor } from '../components/ui'
 import { aracAdi } from '../dir/araclar'
@@ -104,6 +105,7 @@ export function RecordDetailPage() {
       )}
       <SonucKarti kayit={kayit} />
       <Alanlar kayit={kayit} />
+      <KayitGecmisi recordId={kayit.id} />
     </div>
   )
 }
