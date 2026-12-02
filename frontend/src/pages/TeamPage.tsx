@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { api, type Phase, type Team } from '../api/client'
+import { api, type Phase, type Task, type Team } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
 import { EkipGorevleri } from '../components/EkipGorevleri'
 import { FazPenceresi } from '../components/FazPenceresi'
+import { GorevPenceresi } from '../components/GorevPenceresi'
 import { KonumCubugu } from '../components/KonumCubugu'
 import { SaltOkunurNotu } from '../components/SaltOkunurNotu'
 import { Uyari, Yukleniyor } from '../components/ui'
@@ -73,9 +74,22 @@ function EksikUyarisi({ ekip }: { ekip: Team }) {
 const EKLE_DUGMESI =
   'inline-flex items-center rounded-lg bg-marka-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-marka-700'
 
+const IKINCIL_EKLE_DUGMESI =
+  'inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50'
+
+function gorevBildirimi(gorev: Task, faz?: Phase) {
+  const yer = faz ? ` Faz ${faz.number} · ${faz.name} altına` : ''
+  const uyari = gorev.warnings.includes('DUE_AFTER_PHASE_END')
+    ? ' Dikkat: son tarih fazın bitişinden sonra.'
+    : ''
+  return `"${gorev.title}" görevi${yer} eklendi.${uyari}`
+}
+
+type AcikPencere = 'faz' | 'gorev' | null
+
 /**
- * UC-02: faz faz görevler. Lider başlık satırından faz ekler (FR-03); eklenince liste yeniden
- * okunur (bileşen `surum` anahtarıyla baştan kurulur) ve bildirim gösterilir.
+ * UC-02: faz faz görevler. Lider başlık satırından faz ve görev ekler (FR-03, FR-04); eklenince
+ * liste yeniden okunur (bileşen `surum` anahtarıyla baştan kurulur) ve bildirim gösterilir.
  */
 function GorevlerBolumu({
   ekip,
@@ -86,20 +100,28 @@ function GorevlerBolumu({
   benimId?: string
   lider: boolean
 }) {
-  const [acik, setAcik] = useState(false)
+  const [acik, setAcik] = useState<AcikPencere>(null)
   const [surum, setSurum] = useState(0)
   const [bildirim, setBildirim] = useState<string>()
   const fazDugmesi = useRef<HTMLButtonElement>(null)
+  const gorevDugmesi = useRef<HTMLButtonElement>(null)
 
+  // Pencere kapanınca odak onu açan düğmeye döner.
+  const acan = useRef<HTMLButtonElement | null>(null)
   const kapat = useCallback(() => {
-    setAcik(false)
-    fazDugmesi.current?.focus()
+    setAcik(null)
+    acan.current?.focus()
   }, [])
 
-  function eklendi(faz: Phase) {
+  function ac(hangi: Exclude<AcikPencere, null>) {
+    acan.current = (hangi === 'faz' ? fazDugmesi : gorevDugmesi).current
+    setAcik(hangi)
+  }
+
+  function eklendi(mesaj: string) {
     kapat()
     setSurum((s) => s + 1)
-    setBildirim(`Faz ${faz.number} · ${faz.name} eklendi.`)
+    setBildirim(mesaj)
   }
 
   return (
@@ -109,20 +131,45 @@ function GorevlerBolumu({
           Görevler
         </h2>
         {lider && (
-          <button
-            ref={fazDugmesi}
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setAcik(true)}
-            className={EKLE_DUGMESI}
-          >
-            + Faz ekle
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              ref={fazDugmesi}
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => ac('faz')}
+              className={IKINCIL_EKLE_DUGMESI}
+            >
+              + Faz ekle
+            </button>
+            <button
+              ref={gorevDugmesi}
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => ac('gorev')}
+              className={EKLE_DUGMESI}
+            >
+              + Görev ekle
+            </button>
+          </div>
         )}
       </div>
       {bildirim && <Uyari tur="basari">{bildirim}</Uyari>}
       <EkipGorevleri key={surum} ekip={ekip} benimId={benimId} />
-      {acik && <FazPenceresi ekipId={ekip.id} onKapat={kapat} onEklendi={eklendi} />}
+      {acik === 'faz' && (
+        <FazPenceresi
+          ekipId={ekip.id}
+          onKapat={kapat}
+          onEklendi={(faz) => eklendi(`Faz ${faz.number} · ${faz.name} eklendi.`)}
+        />
+      )}
+      {acik === 'gorev' && (
+        <GorevPenceresi
+          ekip={ekip}
+          benimId={benimId}
+          onKapat={kapat}
+          onEklendi={(gorev, faz) => eklendi(gorevBildirimi(gorev, faz))}
+        />
+      )}
     </section>
   )
 }

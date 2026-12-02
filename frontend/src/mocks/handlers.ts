@@ -2,6 +2,7 @@ import { http, HttpResponse, delay } from 'msw'
 import type {
   AiRecord,
   AiRecordInput,
+  CreateTaskRequest,
   CreateTeamRequest,
   ApiError,
   ErrorCode,
@@ -10,6 +11,7 @@ import type {
   RegisterRequest,
   ReviewInput,
   ScoreInput,
+  Task,
   Team,
 } from '../api/client'
 import { db, disaAc, type MockDavet, type MockGecmis } from './db'
@@ -207,6 +209,37 @@ export const handlers = [
     db.get().fazlar.push(faz)
     db.kaydet()
     return HttpResponse.json(faz, { status: 201 })
+  }),
+
+  // UC-02 · FR-03/FR-04: backend taskService.createTask ile aynı kurallar.
+  http.post(`${API}/teams/:teamId/tasks`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const ekip = ekipAyrintisi(k.id, String(params.teamId))
+    if (!ekip) return bulunamadi()
+    if (!ekip.members.some((m) => m.userId === k.id && m.role === 'lead')) {
+      return hata(403, 'FORBIDDEN', 'Bu işlem için ekip lideri olmalısınız.')
+    }
+    const g = (await request.json()) as CreateTaskRequest
+    const faz = db.get().fazlar.find((f) => f.id === g.phaseId && f.teamId === ekip.id)
+    if (!faz) return hata(422, 'VALIDATION_ERROR', 'Faz bu ekibe ait değil.')
+    const atanabilir = (id: string) =>
+      ekip.members.some((m) => m.userId === id && m.role !== 'evaluator')
+    if (!g.assigneeIds.every(atanabilir)) {
+      return hata(422, 'VALIDATION_ERROR', 'Görev yalnız ekibin lider veya üyelerine atanabilir.')
+    }
+    const gorev: Task = {
+      ...g,
+      id: crypto.randomUUID(),
+      teamId: ekip.id,
+      highRisk: g.highRisk ?? false,
+      noAiUsed: false,
+      warnings: g.dueDate && g.dueDate > faz.endDate ? ['DUE_AFTER_PHASE_END'] : [],
+    }
+    db.get().gorevler.push(gorev)
+    db.kaydet()
+    return HttpResponse.json(gorev, { status: 201 })
   }),
 
   http.get(`${API}/teams/:teamId/tasks`, async ({ params, request }) => {
