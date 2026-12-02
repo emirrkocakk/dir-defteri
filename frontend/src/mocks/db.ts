@@ -1,4 +1,8 @@
 import type { AiRecord, Phase, Task, TeamSummary, User } from '../api/client'
+import type { components } from '../api/schema'
+
+/** Denetim kaydı (FR-14); sahte veride hangi kayda ait olduğu da tutulur. */
+export type MockGecmis = components['schemas']['HistoryEntry'] & { recordId: string }
 
 // Yalnız geliştirme ve test için sahte veri. Tüm kişiler ve adresler uydurmadır;
 // gerçek kişisel veri eklemeyin (CONTRIBUTING.md → Yapılmaması gerekenler).
@@ -18,6 +22,18 @@ interface MockDurum {
   oturum: string | null
   /** e-posta → son 15 dakikadaki hatalı deneme zamanları (T1, TC-02) */
   hataliDenemeler: Record<string, number[]>
+  /** Davet bağlantıları (UC-01, FR-02): tek kullanımlık, 7 gün geçerli */
+  davetler: MockDavet[]
+  /** Kayıt geçmişi (FR-14), eskiden yeniye */
+  gecmis: MockGecmis[]
+}
+
+export interface MockDavet {
+  token: string
+  teamId: string
+  role: 'member' | 'evaluator'
+  expiresAt: string
+  kullanildi: boolean
 }
 
 export const DEMO_KULLANICI = {
@@ -49,6 +65,14 @@ export const EKIP_ARKADASI = {
   id: '0b6f1c2e-6a0e-4d5e-9c11-2f3b4a5d6e02',
   name: 'Ece Kaya',
   email: 'ece.kaya@ornek.edu.tr',
+  parola: 'Parola123',
+} satisfies MockKullanici
+
+/** Demo ekibinde salt-okunur değerlendirici (UC-08, FR-13); ör. dersin hocası. */
+export const DEGERLENDIRICI = {
+  id: '0b6f1c2e-6a0e-4d5e-9c11-2f3b4a5d6e03',
+  name: 'Selin Aksoy',
+  email: 'selin.aksoy@ornek.edu.tr',
   parola: 'Parola123',
 } satisfies MockKullanici
 
@@ -117,11 +141,37 @@ export const BEKLEYEN_KAYIT = {
   updatedAt: '2026-11-25T09:30:00Z',
 } satisfies AiRecord
 
+/** Süresi dolmuş örnek davet; TC-03 hata ekranını denemek için (/davet/suresi-dolmus-ornek). */
+export const SURESI_DOLMUS_DAVET = {
+  token: 'suresi-dolmus-ornek',
+  teamId: KALITE_EKIBI,
+  role: 'member',
+  expiresAt: '2026-11-01T00:00:00Z',
+  kullanildi: false,
+} satisfies MockDavet
+
+function gecmisOrnegi(
+  no: string,
+  action: MockGecmis['action'],
+  createdAt: string,
+  changes?: MockGecmis['changes'],
+): MockGecmis {
+  return {
+    id: `eeeeeeee-0000-4000-8000-0000000000${no}`,
+    recordId: BEKLEYEN_KAYIT.id,
+    actorId: EKIP_ARKADASI.id,
+    actorName: EKIP_ARKADASI.name,
+    action,
+    createdAt,
+    ...(changes ? { changes } : {}),
+  }
+}
+
 const kopya = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 
 function baslangic(): MockDurum {
   return {
-    kullanicilar: [{ ...DEMO_KULLANICI }, { ...EKIP_ARKADASI }],
+    kullanicilar: [{ ...DEMO_KULLANICI }, { ...EKIP_ARKADASI }, { ...DEGERLENDIRICI }],
     ekipler: {
       [DEMO_KULLANICI.id]: [
         {
@@ -148,19 +198,36 @@ function baslangic(): MockDurum {
           myRole: 'member',
         },
       ],
+      [DEGERLENDIRICI.id]: [
+        {
+          id: KALITE_EKIBI,
+          name: 'Kalite Kaşifleri',
+          course: 'Yazılım Kalite Standartları',
+          term: '2026 Güz',
+          myRole: 'evaluator',
+        },
+      ],
     },
     fazlar: [kopya(DEMO_FAZ)],
     gorevler: [kopya(DEMO_GOREV), kopya(ARKADAS_GOREVI), kopya(YZSIZ_GOREV)],
     kayitlar: [kopya(BEKLEYEN_KAYIT)],
     oturum: null,
     hataliDenemeler: {},
+    davetler: [kopya(SURESI_DOLMUS_DAVET)],
+    gecmis: [
+      gecmisOrnegi('01', 'created', '2026-11-25T09:00:00Z'),
+      gecmisOrnegi('02', 'scored', '2026-11-25T09:10:00Z', {
+        dirPercent: { from: null, to: 51 },
+      }),
+      gecmisOrnegi('03', 'submitted', '2026-11-25T09:30:00Z'),
+    ],
   }
 }
 
 // Tarayıcıdaki mock modunda sayfa yenilense de sahte oturum kaybolmasın diye durum
 // sessionStorage'da tutulur. Bu yalnız MSW'nin kendi sahte veritabanıdır; uygulama kodu
 // hiçbir oturum bilgisini tarayıcı depolamasına yazmaz.
-const ANAHTAR = 'dir-defteri-mock-db-v5'
+const ANAHTAR = 'dir-defteri-mock-db-v8'
 const kalici = import.meta.env.MODE === 'mock' && typeof sessionStorage !== 'undefined'
 
 function yukle(): MockDurum {

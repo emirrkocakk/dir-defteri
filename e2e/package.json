@@ -1,0 +1,18 @@
+{
+  "name": "dir-defteri-e2e",
+  "private": true,
+  "description": "Uçtan uca tarayıcı testleri (F4-07, K4). Çalışan uygulamaya karşı koşar; bkz. docs/test/e2e.md",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.10.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

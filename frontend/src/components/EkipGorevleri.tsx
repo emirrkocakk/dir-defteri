@@ -5,7 +5,8 @@ import { hataMesaji } from '../api/errors'
 import { Uyari } from './ui'
 
 // UC-02: ekip sayfasındaki görev listesi. Karar K1A: fazlara göre gruplu; K2A: "Sana atandı"
-// etiketi ve "Yalnız benim görevlerim" seçeneği (Onur Özcan).
+// etiketi ve "Yalnız benim görevlerim" seçeneği (Onur Özcan). Lider bunun yerine üye düğmeleriyle
+// herhangi bir üyenin görevlerini süzer.
 
 const tarih = (iso?: string) =>
   iso
@@ -102,11 +103,102 @@ function FazGrubu(props: {
   )
 }
 
+type Uye = Team['members'][number]
+
+/** Lider önce, sonra ada göre; öğretim üyesine görev atanmadığı için süzgeçte yer almaz. */
+const suzgecUyeleri = (uyeler: Uye[]) =>
+  uyeler
+    .filter((m) => m.role !== 'evaluator')
+    .sort(
+      (a, b) =>
+        Number(b.role === 'lead') - Number(a.role === 'lead') || a.name.localeCompare(b.name, 'tr'),
+    )
+
+/** Lider için üye düğmeleri (Onur Özcan'ın isteği); seçili düğmeye yeniden basmak süzgeci kaldırır. */
+function UyeSuzgeci({
+  uyeler,
+  benimId,
+  secili,
+  onSec,
+}: {
+  uyeler: Uye[]
+  benimId?: string
+  secili: string | null
+  onSec: (id: string | null) => void
+}) {
+  const secenekler = [
+    { id: null, ad: 'Herkes' },
+    ...suzgecUyeleri(uyeler).map((m) => ({
+      id: m.userId,
+      ad: m.userId === benimId ? `${m.name} (sen)` : m.name,
+    })),
+  ]
+  return (
+    <div role="group" aria-label="Üyeye göre süz" className="flex flex-wrap gap-2">
+      {secenekler.map((s) => {
+        const acik = secili === s.id
+        return (
+          <button
+            key={s.id ?? 'herkes'}
+            type="button"
+            aria-pressed={acik}
+            onClick={() => onSec(acik && s.id ? null : s.id)}
+            className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+              acik
+                ? 'border-marka-600 bg-marka-600 text-white'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {s.ad}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Lider üye düğmelerini, üyeler "Yalnız benim görevlerim" kutusunu görür (K2A); öğretim üyesi hiçbirini. */
+function Suzgec({
+  ekip,
+  benimId,
+  secili,
+  onSec,
+}: {
+  ekip: Team
+  benimId?: string
+  secili: string | null
+  onSec: (id: string | null) => void
+}) {
+  const rolum = ekip.members.find((m) => m.userId === benimId)?.role
+  if (rolum === 'lead')
+    return <UyeSuzgeci uyeler={ekip.members} benimId={benimId} secili={secili} onSec={onSec} />
+  // Öğretim üyesine görev atanmaz; "benim görevlerim" kutusu ona anlamsız.
+  if (rolum === 'evaluator') return null
+  return (
+    <label className="inline-flex w-fit items-center gap-2 text-sm text-slate-700">
+      <input
+        type="checkbox"
+        checked={!!benimId && secili === benimId}
+        onChange={(e) => onSec(e.target.checked ? (benimId ?? null) : null)}
+        className="size-4 accent-marka-600"
+      />
+      Yalnız benim görevlerim
+    </label>
+  )
+}
+
+function bosMesaji(secili: string, benimId: string | undefined, uyeAdlari: Map<string, string>) {
+  return secili === benimId
+    ? 'Sana atanmış görev yok.'
+    : `${uyeAdlari.get(secili) ?? 'Bu üye'} için atanmış görev yok.`
+}
+
 export function EkipGorevleri({ ekip, benimId }: { ekip: Team; benimId?: string }) {
   const [fazlar, setFazlar] = useState<Phase[]>()
   const [gorevler, setGorevler] = useState<Task[]>()
   const [hata, setHata] = useState<string>()
-  const [yalnizBenim, setYalnizBenim] = useState(false)
+  // Süzgeçte seçili üye; null = bütün görevler.
+  const [secili, setSecili] = useState<string | null>(null)
 
   useEffect(() => {
     const yol = { params: { path: { teamId: ekip.id } } }
@@ -130,23 +222,13 @@ export function EkipGorevleri({ ekip, benimId }: { ekip: Team; benimId?: string 
   }
 
   const uyeAdlari = new Map(ekip.members.map((m) => [m.userId, m.name]))
-  const gorunen = yalnizBenim
-    ? gorevler.filter((g) => !!benimId && g.assigneeIds.includes(benimId))
-    : gorevler
+  const gorunen = secili ? gorevler.filter((g) => g.assigneeIds.includes(secili)) : gorevler
 
   return (
     <div className="flex flex-col gap-4">
-      <label className="inline-flex w-fit items-center gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          checked={yalnizBenim}
-          onChange={(e) => setYalnizBenim(e.target.checked)}
-          className="size-4 accent-marka-600"
-        />
-        Yalnız benim görevlerim
-      </label>
-      {yalnizBenim && gorunen.length === 0 && (
-        <p className="text-sm text-slate-600">Sana atanmış görev yok.</p>
+      <Suzgec ekip={ekip} benimId={benimId} secili={secili} onSec={setSecili} />
+      {secili && gorunen.length === 0 && (
+        <p className="text-sm text-slate-600">{bosMesaji(secili, benimId, uyeAdlari)}</p>
       )}
       {fazlar.map((faz) => (
         <FazGrubu

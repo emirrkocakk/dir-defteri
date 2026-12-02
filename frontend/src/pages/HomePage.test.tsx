@@ -55,8 +55,8 @@ describe('Ana sayfa — ekip oluşturma', () => {
     await user.type(screen.getByLabelText('Dönem'), '2026 Güz')
     await user.click(screen.getByRole('button', { name: 'Ekibi oluştur' }))
     expect(await screen.findByRole('heading', { name: 'Yeni Ekip' })).toBeInTheDocument()
-    const uyeler = await screen.findByRole('list', { name: 'Ekip üyeleri' })
-    expect(uyeler).toHaveTextContent(`${DEMO_KULLANICI.name} (sen)· Lider`)
+    const uyeler = await screen.findByRole('table', { name: 'Ekip üyeleri' })
+    expect(uyeler).toHaveTextContent(`${DEMO_KULLANICI.name} (sen)Lider`)
     expect(db.get().ekipler[DEMO_KULLANICI.id]).toMatchObject([
       { name: 'Yeni Ekip', myRole: 'lead' },
     ])

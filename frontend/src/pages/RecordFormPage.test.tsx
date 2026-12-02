@@ -106,6 +106,67 @@ describe('YZ kaydı formu', () => {
     })
   })
 
+  it('gizli anahtar varsa onaylanmadan kaydetmez; onaylanınca kaydeder ve veto uyarır (FR-16, TC-17/25)', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await zorunlulariDoldur(user)
+    await user.type(
+      screen.getByLabelText("YZ'ye ne istedin (istem)"),
+      ' anahtar sk-1234567890abcdef',
+    )
+    await user.type(screen.getByLabelText('Senin müdahalen'), 'Düzelttim')
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+
+    const uyari = await screen.findByRole('alert')
+    expect(uyari).toHaveTextContent('Metinde gizli anahtar olabilecek bir değer bulundu.')
+    expect(uyari).toHaveTextContent('Bulunan alanlar: İstem')
+    expect(screen.getByText('Gizli anahtar olabilecek bir değer var.')).toBeInTheDocument()
+    expect(benimKayitlarim()).toHaveLength(0)
+
+    // Onaylamadan tekrar denemek yine kaydetmez.
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    await screen.findByRole('alert')
+    expect(benimKayitlarim()).toHaveLength(0)
+
+    await user.click(screen.getByRole('checkbox', { name: 'Uyarıyı okudum, yine de kaydet' }))
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    expect(await screen.findByRole('heading', { name: 'DIR puanla' })).toBeInTheDocument()
+    expect(screen.getByText(/gizli anahtar uyarısı onaylanarak kaydedildi/)).toBeInTheDocument()
+    expect(benimKayitlarim()[0].warnings).toContain('SECRET_PATTERN')
+  })
+
+  it('onaydan sonra metin değişirse onay düşer; yeni gizli anahtar onaysız gitmez (FR-16)', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await zorunlulariDoldur(user)
+    await user.type(screen.getByLabelText("YZ'ye ne istedin (istem)"), ' sk-1234567890abcdef')
+    await user.type(screen.getByLabelText('Senin müdahalen'), 'Düzelttim')
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Uyarıyı okudum, yine de kaydet' }),
+    )
+
+    await user.type(screen.getByLabelText('Nasıl doğruladın'), 'anahtar sk-zzzzzzzz87654321')
+    expect(screen.queryByRole('checkbox', { name: /Uyarıyı okudum/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bulunan alanlar: İstem')
+    expect(screen.getByRole('checkbox', { name: /Uyarıyı okudum/ })).not.toBeChecked()
+    expect(benimKayitlarim()).toHaveLength(0)
+  })
+
+  it('pasif devretme onaylandıysa gizli anahtar onayından sonra tekrar sormaz', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await zorunlulariDoldur(user)
+    await user.type(screen.getByLabelText('Ne üretti (çıktı özeti)'), ' sk-abcdefgh12345678')
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    await user.click(screen.getByRole('button', { name: 'Yine de kaydet' }))
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Uyarıyı okudum, yine de kaydet' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'DIR puanla' })).toBeInTheDocument()
+  })
+
   it('üyesi olunmayan ya da olmayan görevde "bulunamadı" gösterir', async () => {
     uygulamayiAc('/gorevler/00000000-0000-4000-8000-000000000000/kayit/yeni')
     expect(await screen.findByRole('alert')).toHaveTextContent('Aradığınız kayıt bulunamadı.')

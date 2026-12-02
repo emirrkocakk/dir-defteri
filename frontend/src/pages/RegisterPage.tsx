@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import type { RegisterRequest } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
@@ -18,6 +18,8 @@ function govde(form: RegisterRequest): RegisterRequest {
 export function RegisterPage() {
   const { register } = useAuth()
   const navigate = useNavigate()
+  // Davet bağlantısından gelen kişi kayıt + girişten sonra davete döner (UC-01, FR-02).
+  const from = (useLocation().state as { from?: string } | null)?.from
   const [form, setForm] = useState<RegisterRequest>(BOS)
   const [hatalar, setHatalar] = useState<Hatalar<RegisterRequest>>({})
   const [genelHata, setGenelHata] = useState<string>()
@@ -39,7 +41,7 @@ export function RegisterPage() {
     const sonuc = await register(govde(form))
     setGonderiliyor(false)
     if (sonuc.ok) {
-      navigate('/giris', { state: { kayitBasarili: true, email: form.email } })
+      navigate('/giris', { state: { kayitBasarili: true, email: form.email, from } })
       return
     }
     setHatalar(alanHatalari(sonuc.error))
@@ -71,7 +73,7 @@ export function RegisterPage() {
       </form>
       <p className="mt-6 text-center text-sm text-slate-600">
         Zaten hesabınız var mı?{' '}
-        <Link to="/giris" className="font-semibold text-marka-600 hover:underline">
+        <Link to="/giris" state={{ from }} className="font-semibold text-marka-600 hover:underline">
           Giriş yapın
         </Link>
       </p>

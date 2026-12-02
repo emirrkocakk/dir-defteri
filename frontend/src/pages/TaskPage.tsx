@@ -4,6 +4,7 @@ import { api, type AiRecord, type Phase, type Task, type Team } from '../api/cli
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
 import { KonumCubugu } from '../components/KonumCubugu'
+import { SaltOkunurNotu } from '../components/SaltOkunurNotu'
 import { Dugme, Uyari, Yukleniyor } from '../components/ui'
 import { aracAdi } from '../dir/araclar'
 import { BANTLAR } from '../dir/bantlar'
@@ -63,21 +64,19 @@ function KayitSatiri({ kayit, benim }: { kayit: AiRecord; benim: boolean }) {
           {durum.ad}
         </span>
         {s ? `${s.dirPercent} · ${BANTLAR[s.band].ad}` : 'puan yok'}
-        {benim && <span aria-hidden="true">›</span>}
+        <span aria-hidden="true">›</span>
       </span>
     </>
   )
-  const stil = 'flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm'
-  // Kendi kaydı puanlama sayfasına gider; başkasının kaydı onay kuyruğunda incelenir.
+  // Kendi kaydı puanlama sayfasına, başkasınınki salt-okunur ayrıntıya gider (FR-13).
   return (
     <li>
-      {benim ? (
-        <Link to={`/kayitlar/${kayit.id}/puanla`} className={`${stil} hover:bg-slate-50`}>
-          {icerik}
-        </Link>
-      ) : (
-        <div className={stil}>{icerik}</div>
-      )}
+      <Link
+        to={benim ? `/kayitlar/${kayit.id}/puanla` : `/kayitlar/${kayit.id}`}
+        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-slate-50"
+      >
+        {icerik}
+      </Link>
     </li>
   )
 }
@@ -133,6 +132,9 @@ function GorevBilgisi({ veri, benimId }: { veri: Veri; benimId?: string }) {
     </div>
   )
 }
+
+const degerlendiriciMi = ({ ekip }: Veri, benimId?: string) =>
+  ekip.members.some((m) => m.userId === benimId && m.role === 'evaluator')
 
 /** Kayıt yalnız göreve atanmış üye/lider tarafından eklenir (kontrat: createRecord). */
 function kayitEkleyebilirMi({ gorev, ekip }: Veri, benimId?: string): boolean {
@@ -231,6 +233,20 @@ function GorevUstu({
   )
 }
 
+/** Değerlendiriciye salt-okunur notu; "YZ kullanılmadı" görevinde uygulanmaz notu. */
+function GorevNotlari({ veri, benimId }: { veri: Veri; benimId?: string }) {
+  return (
+    <>
+      {degerlendiriciMi(veri, benimId) && <SaltOkunurNotu />}
+      {veri.gorev.noAiUsed && (
+        <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          Bu görev "YZ kullanılmadı" olarak işaretli; DIR sonucu uygulanmaz ve kayıt eklenemez.
+        </p>
+      )}
+    </>
+  )
+}
+
 export function TaskPage() {
   const { taskId = '' } = useParams()
   const { user } = useAuth()
@@ -256,11 +272,7 @@ export function TaskPage() {
         onGorevDegisti={(t) => setVeri({ ...veri, gorev: t })}
       />
       {bildirim && <Uyari tur="basari">{bildirim}</Uyari>}
-      {veri.gorev.noAiUsed && (
-        <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-          Bu görev "YZ kullanılmadı" olarak işaretli; DIR sonucu uygulanmaz ve kayıt eklenemez.
-        </p>
-      )}
+      <GorevNotlari veri={veri} benimId={user?.id} />
       <section aria-labelledby="kayitlar-baslik" className="flex flex-col gap-3">
         <h2 id="kayitlar-baslik" className="text-lg font-semibold text-slate-900">
           YZ kayıtları
