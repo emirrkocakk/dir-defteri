@@ -105,7 +105,6 @@ ekibe katılmak gerekir (kişi kendi kaydını onaylayamaz).
 | Frontend | `npm --prefix frontend test` | Vitest + Testing Library + MSW |
 | Lint | `npm run lint` ve `npm --prefix frontend run lint` | Karmaşıklık ≤ 10 |
 | Performans (k6) | `k6 run perf/load-test.js` | Uygulama açıkken (`docker compose up`); staging ve Docker ile çalıştırma: [perf/README.md](perf/README.md) |
-| Uçtan uca (Playwright) | — | #41 ile eklenecek |
 
 Veritabanı testleri için test DB'si:
 
