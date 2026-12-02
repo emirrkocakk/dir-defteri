@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { Team } from '../api/client'
 import { ROL } from '../dir/roller'
-import { DavetPaneli } from './DavetKutusu'
+import { DavetPenceresi } from './DavetKutusu'
 
-// UC-01 · FR-02: ekip sayfasında üyeler ve davet tek kartta (Onur Özcan'ın isteği). Başlık
-// satırında lider için "Üye ekle"; açılınca davet paneli, altında üyeler tablosu.
+// UC-01 · FR-02: ekip sayfasında üyeler kartı (Onur Özcan'ın isteği). Başlık satırında lider için
+// "+ Üye ekle"; tıklanınca davet penceresi açılır. Altında üyeler tablosu.
 
 type Uye = Team['members'][number]
 
@@ -56,7 +56,14 @@ function UyeTablosu({ uyeler, benimId }: { uyeler: Uye[]; benimId?: string }) {
 
 export function UyelerKarti({ ekip, benimId }: { ekip: Team; benimId?: string }) {
   const [davetAcik, setDavetAcik] = useState(false)
+  const ekleDugmesi = useRef<HTMLButtonElement>(null)
   const lider = ekip.members.some((m) => m.userId === benimId && m.role === 'lead')
+
+  // Pencere kapanınca odak "Üye ekle" düğmesine döner (klavyeyle kullananlar için).
+  const kapat = useCallback(() => {
+    setDavetAcik(false)
+    ekleDugmesi.current?.focus()
+  }, [])
 
   return (
     <section
@@ -69,26 +76,18 @@ export function UyelerKarti({ ekip, benimId }: { ekip: Team; benimId?: string })
         </h2>
         {lider && (
           <button
+            ref={ekleDugmesi}
             type="button"
-            aria-expanded={davetAcik}
-            aria-controls="davet-paneli"
-            onClick={() => setDavetAcik(!davetAcik)}
-            className={`inline-flex items-center rounded-lg px-3 py-2 text-sm font-semibold shadow-sm transition ${
-              davetAcik
-                ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                : 'bg-marka-600 text-white hover:bg-marka-700'
-            }`}
+            aria-haspopup="dialog"
+            onClick={() => setDavetAcik(true)}
+            className="inline-flex items-center rounded-lg bg-marka-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-marka-700"
           >
-            {davetAcik ? 'Kapat' : '+ Üye ekle'}
+            + Üye ekle
           </button>
         )}
       </div>
-      {davetAcik && (
-        <div id="davet-paneli">
-          <DavetPaneli ekipId={ekip.id} />
-        </div>
-      )}
       <UyeTablosu uyeler={ekip.members} benimId={benimId} />
+      {davetAcik && <DavetPenceresi ekipId={ekip.id} onKapat={kapat} />}
     </section>
   )
 }

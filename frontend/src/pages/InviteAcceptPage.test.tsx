@@ -42,7 +42,7 @@ describe('Davet bağlantısı oluşturma (lider)', () => {
   it('öğretim üyesi için tek kullanımlık bağlantı üretir', async () => {
     const { user } = uygulamayiAc(`/ekipler/${EKIP}`)
     await user.click(await screen.findByRole('button', { name: '+ Üye ekle' }))
-    const kutu = screen.getByRole('tabpanel')
+    const kutu = screen.getByRole('dialog', { name: 'Üye ekle' })
     await user.selectOptions(within(kutu).getByLabelText('Davet edilen kişinin rolü'), 'evaluator')
     await user.click(within(kutu).getByRole('button', { name: 'Bağlantı oluştur' }))
     const baglanti = await within(kutu).findByLabelText('Davet bağlantısı')
@@ -52,22 +52,25 @@ describe('Davet bağlantısı oluşturma (lider)', () => {
     expect(kutu).toHaveTextContent(/Tek kullanımlık; .* tarihine kadar geçerli/)
   })
 
-  it('"Üye ekle" paneli açar/kapatır; e-postayla davet sekmesi görünür ama kapalıdır', async () => {
+  it('"Üye ekle" pencere açar; Esc, ✕ ve arka plan kapatır, odak düğmeye döner', async () => {
     const { user } = uygulamayiAc(`/ekipler/${EKIP}`)
     const ekle = await screen.findByRole('button', { name: '+ Üye ekle' })
-    expect(ekle).toHaveAttribute('aria-expanded', 'false')
     await user.click(ekle)
-    expect(screen.getByRole('tab', { name: 'Bağlantıyla davet et' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
-    await user.click(screen.getByRole('tab', { name: 'E-postayla davet et' }))
-    const panel = screen.getByRole('tabpanel')
-    expect(panel).toHaveTextContent('Bu seçenek henüz çalışmıyor')
-    expect(within(panel).getByLabelText('Davet edilecek kişinin e-postası')).toBeInTheDocument()
-    expect(within(panel).getByRole('button', { name: 'Davet gönder' })).toBeDisabled()
+    const pencere = screen.getByRole('dialog', { name: 'Üye ekle' })
+    expect(pencere).toHaveFocus()
+    expect(screen.queryByText(/E-postayla/)).not.toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(ekle).toHaveFocus()
+
+    await user.click(ekle)
     await user.click(screen.getByRole('button', { name: 'Kapat' }))
-    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(ekle)
+    await user.click(screen.getByRole('dialog').parentElement!)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('lider olmayan üye davet kutusunu görmez', async () => {
