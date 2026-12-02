@@ -34,6 +34,20 @@ describe('Ekip sayfası', () => {
     ).toBeInTheDocument()
   })
 
+  it('başlıkta öğretim üyesini üye sayısına katmadan ayrıca gösterir (R-16)', async () => {
+    uygulamayiAc(`/ekipler/${EKIP}`)
+    await screen.findByRole('heading', { name: 'Kalite Kaşifleri' })
+    expect(screen.getByText(/· 2 üye · 1 öğretim üyesi$/)).toBeInTheDocument()
+  })
+
+  it('öğretim üyesi görev süzgecini görmez (ona görev atanmaz)', async () => {
+    db.get().oturum = DEGERLENDIRICI.id
+    uygulamayiAc(`/ekipler/${EKIP}`)
+    await screen.findByRole('region', { name: /Faz 3 · Mimari ve kodlama/ })
+    expect(screen.queryByLabelText('Yalnız benim görevlerim')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Üyeye göre süz' })).not.toBeInTheDocument()
+  })
+
   it('onay kuyruğu bağlantısında bekleyen kayıt sayısını gösterir ve kuyruğu açar', async () => {
     const { user } = uygulamayiAc(`/ekipler/${EKIP}`)
     const baglanti = await screen.findByRole('link', { name: 'Onay kuyruğu (1) →' })

@@ -52,6 +52,13 @@ function Bildirim() {
   return bildirim ? <Uyari tur="basari">{bildirim}</Uyari> : null
 }
 
+/** Başlıktaki sayı: öğretim üyeleri üye sayısına girmez (R-16), ayrıca gösterilir. */
+function uyeSayilari(ekip: Team) {
+  const ogretim = ekip.members.filter((m) => m.role === 'evaluator').length
+  const uye = ekip.members.length - ogretim
+  return ogretim ? [`${uye} üye`, `${ogretim} öğretim üyesi`] : [`${uye} üye`]
+}
+
 function EksikUyarisi({ ekip }: { ekip: Team }) {
   if (!ekip.warnings.includes('TEAM_INCOMPLETE')) return null
   const sayilan = ekip.members.filter((m) => m.role !== 'evaluator').length
@@ -86,7 +93,7 @@ export function TeamPage() {
   if (hata) return <Uyari>{hata}</Uyari>
   if (!ekip) return <Yukleniyor />
 
-  const altBilgi = [ekip.course, ekip.term, `${ekip.members.length} üye`].filter(Boolean)
+  const altBilgi = [ekip.course, ekip.term, ...uyeSayilari(ekip)].filter(Boolean)
   const benimRolum = ekip.members.find((m) => m.userId === user?.id)?.role
 
   return (

@@ -157,7 +157,7 @@ function UyeSuzgeci({
   )
 }
 
-/** Lider üye düğmelerini, diğerleri "Yalnız benim görevlerim" kutusunu görür (K2A). */
+/** Lider üye düğmelerini, üyeler "Yalnız benim görevlerim" kutusunu görür (K2A); öğretim üyesi hiçbirini. */
 function Suzgec({
   ekip,
   benimId,
@@ -169,9 +169,11 @@ function Suzgec({
   secili: string | null
   onSec: (id: string | null) => void
 }) {
-  const lider = ekip.members.some((m) => m.userId === benimId && m.role === 'lead')
-  if (lider)
+  const rolum = ekip.members.find((m) => m.userId === benimId)?.role
+  if (rolum === 'lead')
     return <UyeSuzgeci uyeler={ekip.members} benimId={benimId} secili={secili} onSec={onSec} />
+  // Öğretim üyesine görev atanmaz; "benim görevlerim" kutusu ona anlamsız.
+  if (rolum === 'evaluator') return null
   return (
     <label className="inline-flex w-fit items-center gap-2 text-sm text-slate-700">
       <input
