@@ -54,8 +54,13 @@ değerleri ilk ölçümle (`develop` @ 98c5829) aynı; frontend 183'ten 321 fonk
 
 ### Yorum
 
-> TODO (Abdurrahman Gökçen): Backend fonksiyonları (`reviewRecord`, `setNoAiUsed`) neden karmaşık,
-> bakım ve test riski ne, yeniden düzenleme gerekiyor mu.
+#### Backend (Abdurrahman Gökçen)
+
+`reviewRecord` ve `setNoAiUsed` NFR-05 sınırında (V(G) = 10) ama aşmıyor. İki fonksiyondaki
+kararların çoğu erken çıkış kontrolü: `reviewRecord`'da 9 kararın 5'i (404, 403 kendi kaydı, 403 rol,
+409 durum, 404 kayıp kayıt), `setNoAiUsed`'da görev yok (404), yetkisiz (403) ve kaydı olan görev
+(409). Bunların tek fonksiyonda toplanması, okuyan kişinin işlemin hangi durumlarda reddedildiğini
+tek yerde görmesini sağladığı için olumlu. Bu nedenle şimdilik yeniden düzenleme gerekmiyor.
 
 #### Frontend (Onur Özcan)
 
@@ -326,6 +331,8 @@ TC bloğunda 3 numara kaldı; testi olmayan üç yolun (Y2, Y4, Y8) her birine b
 > TC-45, API ile erişilemeyen Y8 yolunu birim testiyle çalıştırır. Sahte `Db` yalnız bu metodun dokunduğu
 > tabloları (`AiRecord`, `Membership`, `AuditLog`) ve `transaction` çağrısını taklit eder. TC-43–TC-45 ile
 > testsiz yolların üçü de kapanır; mevcut testlerle birlikte 29 kenarın tamamı (29/29) kapsanır.
+> Sahte `Db`, `select().where().first()` sorgu zincirini taklit eder; `reviewRecord` ya da `findRecord`
+> içindeki sorgu biçimi değişirse mantık hatası olmadan da kırılabilir, o durumda mock güncellenmelidir.
 
 ## 3. Beyaz kutu testleri
 
@@ -371,11 +378,19 @@ Kaynak: `@vitest/coverage-v8` (`backend/coverage/lcov.info`, `coverage-summary.j
 Not: v8 kapsam aracı `role !== "lead" && role !== "member"` ifadesindeki kısa devreyi ayrı dal saymaz;
 bu yüzden Y4'ün (lider dalı) eksik olduğu dal raporunda görünmez, yalnız yol tablosunda görünür.
 
-> TODO: Kapsam raporunun ekran görüntüsü.
+Ekran görüntüleri (2 Aralık 2026, 158/158 test; `--coverage.reporter=html` ile üretilip Playwright ile alındı):
+
+![Backend kapsam özeti](img/kapsam-ozet.png)
+
+![dir.ts kapsam raporu: satır, dal ve fonksiyon %100](img/kapsam-dir-ts.png)
 
 ### Satır kapsamı ile temel yol kapsamının karşılaştırması
 
 Gereken test sayısı: `calculateDirScore` için 7 (gerçekleşebilir yolların hepsi), `reviewRecord` için
 eksik 3 yol için 3. `reviewRecord` satır kapsamı eklemeden önce de %100'dü.
 
-> TODO (Abdurrahman Gökçen): Temel yol testinin satır kapsamına göre ne kazandırdığının değerlendirmesi.
+Satır kapsamının %100 olması fonksiyonun tam test edildiği anlamına gelmiyor. `reviewRecord`'da
+yeni testlerden önce her satır çalışıyordu (20/20), ama 8 temel yolun yalnız 5'i deneniyordu; bozulan
+3 dalı (M4–M6) mevcut testlerin hiçbiri yakalamadı. Mevcut testlerin bu hataları yakalayamaması,
+kapsamın aslında tam olmadığını gösteriyor. Temel yol testi bu eksik yolları ortaya çıkardı ve
+yalnız 3 ek testle kapattı.
