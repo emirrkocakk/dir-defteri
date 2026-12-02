@@ -83,7 +83,7 @@ function EksikUyarisi({ ekip }: { ekip: Team }) {
   const sayilan = ekip.members.filter((m) => m.role !== 'evaluator').length
   return (
     <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      Ekip eksik: en az {ekip.minMembers} üye olmalı, şu an {sayilan}. Değerlendiriciler sayılmaz.
+      Ekip eksik: en az {ekip.minMembers} üye olmalı, şu an {sayilan}. Öğretim üyeleri sayılmaz.
     </p>
   )
 }

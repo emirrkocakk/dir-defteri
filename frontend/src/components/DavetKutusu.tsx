@@ -3,14 +3,14 @@ import { api } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { Dugme, Secim, Uyari } from './ui'
 
-// UC-01 · FR-02 / UC-08 · FR-13: lider, üye ya da değerlendirici için davet bağlantısı üretir.
+// UC-01 · FR-02 / UC-08 · FR-13: lider, üye ya da öğretim üyesi (kontratta evaluator) için davet bağlantısı üretir.
 // Bağlantı tek kullanımlıktır ve 7 gün geçerlidir; kişiye e-postayla değil, elden iletilir.
 
 type DavetRolu = 'member' | 'evaluator'
 
 const ROL_SECENEKLERI: { deger: DavetRolu; ad: string }[] = [
   { deger: 'member', ad: 'Üye' },
-  { deger: 'evaluator', ad: 'Değerlendirici (salt okunur)' },
+  { deger: 'evaluator', ad: 'Öğretim üyesi' },
 ]
 
 const TARIH = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeStyle: 'short' })

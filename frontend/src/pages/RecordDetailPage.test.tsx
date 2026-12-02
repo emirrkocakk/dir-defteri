@@ -14,14 +14,16 @@ import { uygulamayiAc } from '../test/render'
 const EKIP = DEMO_GOREV.teamId
 const ARKADAS_GOREVI = BEKLEYEN_KAYIT.taskId
 
-describe('Değerlendirici (salt okunur)', () => {
+describe('Öğretim üyesi (salt okunur)', () => {
   beforeEach(() => {
     db.get().oturum = DEGERLENDIRICI.id
   })
 
   it('ekip sayfasında salt-okunur notu görür; davet, beyan ve onay kuyruğu yoktur', async () => {
     uygulamayiAc(`/ekipler/${EKIP}`)
-    expect(await screen.findByText(/Bu ekipte değerlendiricisin/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Bu ekipte öğretim üyesi olarak bulunuyorsun/),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Onay kuyruğu/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Beyanı dışa aktar' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Ekibe davet et' })).not.toBeInTheDocument()
@@ -29,7 +31,9 @@ describe('Değerlendirici (salt okunur)', () => {
 
   it('görev sayfasında kayıt ekleyemez, "YZ kullanılmadı" işaretleyemez', async () => {
     uygulamayiAc(`/gorevler/${ARKADAS_GOREVI}`)
-    expect(await screen.findByText(/Bu ekipte değerlendiricisin/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Bu ekipte öğretim üyesi olarak bulunuyorsun/),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '+ YZ kaydı ekle' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'YZ kullanılmadı' })).not.toBeInTheDocument()
   })

@@ -24,15 +24,13 @@ describe('Ekip sayfası', () => {
     expect(uyeler).toHaveLength(3)
     expect(uyeler[0]).toHaveTextContent(`${DEMO_KULLANICI.name} (sen)· Lider`)
     expect(uyeler[1]).toHaveTextContent(EKIP_ARKADASI.name)
-    expect(uyeler[2]).toHaveTextContent(`${DEGERLENDIRICI.name}· Değerlendirici`)
+    expect(uyeler[2]).toHaveTextContent(`${DEGERLENDIRICI.name}· Öğretim üyesi`)
   })
 
   it('üye sayısı en azın altındaysa "ekip eksik" uyarısı gösterir', async () => {
     uygulamayiAc(`/ekipler/${EKIP}`)
     expect(
-      await screen.findByText(
-        'Ekip eksik: en az 5 üye olmalı, şu an 2. Değerlendiriciler sayılmaz.',
-      ),
+      await screen.findByText('Ekip eksik: en az 5 üye olmalı, şu an 2. Öğretim üyeleri sayılmaz.'),
     ).toBeInTheDocument()
   })
 

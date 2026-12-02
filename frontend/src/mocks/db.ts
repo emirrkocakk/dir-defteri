@@ -68,7 +68,7 @@ export const EKIP_ARKADASI = {
   parola: 'Parola123',
 } satisfies MockKullanici
 
-/** Demo ekibinde salt-okunur değerlendirici (UC-08, FR-13); ör. dersin asistanı. */
+/** Demo ekibinde salt-okunur değerlendirici (UC-08, FR-13); ör. dersin hocası. */
 export const DEGERLENDIRICI = {
   id: '0b6f1c2e-6a0e-4d5e-9c11-2f3b4a5d6e03',
   name: 'Selin Aksoy',

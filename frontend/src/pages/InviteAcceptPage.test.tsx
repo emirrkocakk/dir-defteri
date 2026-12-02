@@ -39,7 +39,7 @@ describe('Davet bağlantısı oluşturma (lider)', () => {
     db.get().oturum = DEMO_KULLANICI.id
   })
 
-  it('değerlendirici için tek kullanımlık bağlantı üretir', async () => {
+  it('öğretim üyesi için tek kullanımlık bağlantı üretir', async () => {
     const { user } = uygulamayiAc(`/ekipler/${EKIP}`)
     const kutu = await screen.findByRole('region', { name: 'Ekibe davet et' })
     await user.selectOptions(within(kutu).getByLabelText('Davet edilen kişinin rolü'), 'evaluator')
