@@ -666,7 +666,7 @@ export interface components {
             name: string;
             taskCount: number;
             recordCount: number;
-            /** @description Puanlanmış kayıt yoksa null */
+            /** @description Ortalamaya yalnız onaylı (approved) ve puanlı kayıtlar girer; veto 0 olarak girer; bir ondalığa yuvarlanır. Böyle kayıt yoksa null. */
             averageDirPercent: number | null;
         };
         DeclarationSummary: {

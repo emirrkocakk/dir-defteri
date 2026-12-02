@@ -17,6 +17,9 @@ import { createAiRecordRouter } from "./records/recordRouter.js";
 import type { AiRecordService } from "./records/recordService.js";
 import { createDeclarationRouter } from "./declarations/declarationRouter.js";
 import type { DeclarationService } from "./declarations/declarationService.js";
+import { createInsightRouter } from "./teams/dashboardRouter.js";
+import type { DashboardService } from "./teams/dashboardService.js";
+import type { HistoryService } from "./records/historyService.js";
 
 export interface AppDependencies {
   config: AppConfig;
@@ -30,6 +33,8 @@ export interface AppDependencies {
   records?: AiRecordService;
   /** DIR beyanı dışa aktarma uçları (UC-06). */
   declarations?: DeclarationService;
+  /** Ekip panosu (UC-07, FR-12) ve kayıt geçmişi (FR-14); ikisi birlikte verilir. */
+  insights?: { dashboard: DashboardService; history: HistoryService };
   /** Yanıtları da kontrata karşı doğrula (testlerde açık; sapma 500 olarak yakalanır). */
   validateResponses?: boolean;
 }
@@ -57,6 +62,7 @@ export function createApp({
   tasks,
   records,
   declarations,
+  insights,
   validateResponses = false,
 }: AppDependencies) {
   const app = express();
@@ -97,6 +103,8 @@ export function createApp({
   if (tasks) app.use("/api", createTaskRouter(tasks));
   if (records) app.use("/api", createAiRecordRouter(records));
   if (declarations) app.use("/api", createDeclarationRouter(declarations));
+  if (insights)
+    app.use("/api", createInsightRouter(insights.dashboard, insights.history));
 
   app.use("/api", (_req, res) =>
     sendError(res, 404, "NOT_FOUND", "Kaynak bulunamadı.")
