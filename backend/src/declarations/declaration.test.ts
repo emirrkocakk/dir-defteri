@@ -21,6 +21,7 @@ import {
   createPuppeteerPdfRenderer,
   markdownToSafeHtml,
 } from "./pdfRenderer.js";
+import { redactSecrets } from "../security/secrets.js";
 
 // Beklenen değerler openapi.yaml (/declaration/summary, /declaration), UC-06, FR-11, R-08, R-17,
 // R-20, T9, T10, TC-15 ve TC-22'den elle çıkarılmıştır.
@@ -235,6 +236,38 @@ describe("T9: Markdown kaçışı, alıntı bloğu ve içerik koruması", () => 
     expect(markdown).not.toContain("\n## Sahte başlık");
     expect(markdown).not.toContain("<script>");
     expect(markdown).not.toContain("&lt;");
+  });
+
+  it("FR-16 / T7: onaylanmış kayıttaki gizli anahtarlar Markdown ve HTML/PDF beyanında [GİZLENDİ] olarak maskelenir", () => {
+    const fakeApiKey = ["sk", "-1234567890abcdef"].join("");
+    const fakeAwsKey = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
+    const fakeGhToken = ["ghp", "_abcdefghijklmnopqrstuvwxyz1234"].join("");
+    const pemKey = [
+      "-----BEGIN ",
+      "PRIVATE KEY-----\nTEST_KEY_BODY_ONLY\n-----END ",
+      "PRIVATE KEY-----",
+    ].join("");
+
+    expect(redactSecrets(`Anahtar: ${fakeApiKey}`)).toBe("Anahtar: [GİZLENDİ]");
+    expect(redactSecrets(`AWS: ${fakeAwsKey}`)).toBe("AWS: [GİZLENDİ]");
+    expect(redactSecrets(`GH: ${fakeGhToken}`)).toBe("GH: [GİZLENDİ]");
+    expect(redactSecrets(pemKey)).toBe("[GİZLENDİ]");
+
+    const data = makeMultiMemberPhaseData();
+    data.tasks[0].records[0].warnings = ["SECRET_PATTERN", "VETO_PRIVACY"];
+    data.tasks[0].records[0].prompt = `API anahtarı ${fakeApiKey} ve ${fakeAwsKey} ile çağrı yap`;
+    data.tasks[0].records[0].outputSummary = `Özel anahtar:\n${pemKey}`;
+
+    const { markdown } = renderMarkdownDeclaration(data);
+    const html = markdownToSafeHtml(markdown);
+
+    expect(markdown).not.toContain(fakeApiKey);
+    expect(markdown).not.toContain(fakeAwsKey);
+    expect(markdown).not.toContain("TEST_KEY_BODY_ONLY");
+    expect(markdown).toContain("\\[GİZLENDİ\\]");
+    expect(html).not.toContain(fakeApiKey);
+    expect(html).not.toContain(fakeAwsKey);
+    expect(html).toContain("[GİZLENDİ]");
   });
 });
 
