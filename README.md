@@ -28,15 +28,16 @@ kaydedilen kayıt (gizlilik vetosu, D = 1). "YZ kullanılmadı" görevlerde sonu
 
 ## Durum
 
-**Faz 3 — Mimari ve kodlama** devam ediyor. Gereksinimler, kalite planı, API kontratı ve backend
-iskeleti hazır; Prisma veri modeli ve DIR puanlama modülü geliştiriliyor.
+**Faz 4 — Sistematik test ve kalite güvencesi** devam ediyor. Ekip, görev, YZ kaydı, puanlama, onay
+ve Markdown beyanı uçtan uca çalışıyor; CI kalite kapısı (K2) engelleyici. Faz 4 işleri GitHub'daki
+"Faz 4 Test ve Kalite Güvencesi" kilometre taşında.
 
 | Faz | Kapsam | Durum |
 | --- | --- | --- |
 | 1 | Ekip, süreç, gereksinimler | Tamam |
 | 2 | Kalite kapıları, test planı, risk, API kontratı | Tamam |
-| 3 | Mimari, kodlama, kod incelemesi | Devam ediyor |
-| 4 | Test, McCabe, devreye alma | — |
+| 3 | Mimari, kodlama, kod incelemesi | Tamam |
+| 4 | Test, McCabe, devreye alma | Devam ediyor |
 | 5 | Rapor ve demo | — |
 
 ## Teknoloji
@@ -59,12 +60,60 @@ iskeleti hazır; Prisma veri modeli ve DIR puanlama modülü geliştiriliyor.
 | [docs/gereksinimler.md](docs/gereksinimler.md) | Aktörler, FR-01–FR-16, NFR-01–NFR-09, use case'ler, kararlar (R-xx) |
 | [docs/kalite-ve-test.md](docs/kalite-ve-test.md) | Kalite hedefleri, kalite kapıları K0–K5, test seviyeleri, TC-01–TC-23 |
 | [docs/guvenlik.md](docs/guvenlik.md) | STRIDE tehditleri ve önlemleri |
+| [docs/devreye-alma.md](docs/devreye-alma.md) | Ortamlar, Docker imajı, staging dağıtımı, geri alma, yedek |
 | [docs/adr/](docs/adr/) | Faz 3 mimari kararları (ADR-001–004) |
 | [openapi.yaml](openapi.yaml) | API kontratı (tek doğruluk kaynağı) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Çalışma şekli: dallar, issue/PR süreci, roller, kim onaylıyor |
 | [docs/calisma-prensipleri.md](docs/calisma-prensipleri.md) | Çalışma prensipleri |
 
-## Kurulum
+## Hızlı başlangıç (tek komut)
+
+Yalnız [Docker Desktop](https://www.docker.com/products/docker-desktop/) gerekir.
+
+```sh
+git clone https://github.com/emirrkocakk/dir-defteri.git
+cd dir-defteri
+docker compose up --build
+```
+
+İlk derleme birkaç dakika sürer. Ardından uygulama **http://localhost:3000** adresinde açılır:
+arayüz ve API (`/api`) aynı adrestedir, veritabanı migrasyonu açılışta otomatik uygulanır.
+"Kayıt olun" ile bir hesap açıp ekip oluşturarak başlayabilirsiniz. `.env` dosyası isteğe bağlıdır;
+yoksa `.env.example`'daki yerel değerler kullanılır. Durdurmak için `Ctrl+C`; verileri de silmek için
+`docker compose down -v`.
+
+3000 veya 5432 portu doluysa: `APP_PORT=8080 docker compose up --build` (uygulama portu) ya da
+bilgisayardaki yerel PostgreSQL'i durdurun.
+
+## Staging
+
+`main` dalına birleşen her sürüm CI kontrolleri geçtikten sonra Render'a otomatik dağıtılır
+([render.yaml](render.yaml)). Adres: *Render kurulumundan sonra eklenecek.* Dağıtım akışı, geri alma ve
+yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
+
+## Testleri çalıştırma
+
+| Test | Komut | Not |
+| --- | --- | --- |
+| Backend birim + entegrasyon + kontrat | `npm test` | Veritabanı testleri için önce aşağıdaki test DB adımları |
+| Backend kapsam | `npm --prefix backend run test:coverage` | Satır ≥ %70, `dir.ts` dal %100 eşiği |
+| Frontend | `npm --prefix frontend test` | Vitest + Testing Library + MSW |
+| Lint | `npm run lint` ve `npm --prefix frontend run lint` | Karmaşıklık ≤ 10 |
+
+Veritabanı testleri için test DB'si:
+
+```sh
+docker compose up -d test-db
+DATABASE_URL=postgresql://dir_user:dir_pass@localhost:5433/dir_test_db?schema=public npm --prefix backend run prisma:migrate
+TEST_DATABASE_URL=postgresql://dir_user:dir_pass@localhost:5433/dir_test_db?schema=public npm test
+```
+
+Aynı adımlar her PR'da GitHub Actions'ta çalışır ([ci.yml](.github/workflows/ci.yml)).
+
+## Geliştirme ortamı (Docker'sız uygulama)
+
+Kodu değiştirirken anında yeniden yükleme için uygulamayı Node.js ile, yalnız veritabanını Docker'da
+çalıştırın.
 
 1. Node.js ve Docker Desktop'ı kurup depoyu klonlayın.
 2. `.env.example` dosyasını `.env` olarak kopyalayın.
@@ -73,7 +122,8 @@ iskeleti hazır; Prisma veri modeli ve DIR puanlama modülü geliştiriliyor.
    ```sh
    npm ci
    npm ci --prefix backend
-   docker compose up -d db test-db
+   npm ci --prefix frontend
+   docker compose up -d db
    ```
 
 4. Prisma sözleşmesini üretin, migrasyonu uygulayın ve sentetik başlangıç verisini yükleyin:
@@ -93,9 +143,7 @@ iskeleti hazır; Prisma veri modeli ve DIR puanlama modülü geliştiriliyor.
    altındadır ve her istek `openapi.yaml`'a göre doğrulanır. `.env`'deki `JWT_SECRET` en az 32
    karakter olmalıdır, aksi halde sunucu başlamaz. Frontend için ayrı terminalde
    `npm --prefix frontend run dev` (`http://localhost:5173`, `/api` isteklerini backend'e aktarır).
-6. Backend testlerini çalıştırın: `npm test`. Veritabanı testleri `TEST_DATABASE_URL`
-   tanımlıysa çalışır; önce `docker compose up -d test-db`, sonra migrasyonu test veritabanına
-   uygulayın (`DATABASE_URL` yerine test adresini vererek `npm --prefix backend run prisma:migrate`).
+6. Testler için yukarıdaki "Testleri çalıştırma" bölümüne bakın.
 7. Dal ve PR süreci için [CONTRIBUTING.md](CONTRIBUTING.md)'yi okuyun.
 
 ## Ekip
