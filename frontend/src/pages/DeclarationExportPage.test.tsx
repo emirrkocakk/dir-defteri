@@ -5,7 +5,7 @@ import { BEKLEYEN_KAYIT, db, DEMO_GOREV, DEMO_KULLANICI, EKIP_ARKADASI } from '.
 import { server } from '../mocks/server'
 import { uygulamayiAc } from '../test/render'
 
-// UC-06 · FR-11: beyanı dışa aktarma ekranı (faz seçimi, sayım, Markdown indirme, yalnız lider)
+// UC-06 · FR-11: beyanı dışa aktarma ekranı (faz seçimi, sayım, Markdown/PDF indirme, yalnız lider)
 const EKIP = DEMO_GOREV.teamId
 const ADRES = `/ekipler/${EKIP}/beyan`
 
@@ -44,17 +44,49 @@ describe('Beyanı dışa aktarma', () => {
     expect(screen.queryByText(/henüz onaylanmadığı için/)).not.toBeInTheDocument()
   })
 
-  it('Markdown indirir, dosya adını bildirir; PDF düğmesi kapalıdır', async () => {
-    const olustur = vi.fn(() => 'blob:beyan')
+  function indirmeyiYakala() {
+    const olustur = vi.fn<(icerik: Blob) => string>(() => 'blob:beyan')
     URL.createObjectURL = olustur
     URL.revokeObjectURL = vi.fn()
     const tikla = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    return { olustur, tikla }
+  }
+
+  it('Markdown indirir, dosya adını bildirir', async () => {
+    const { olustur, tikla } = indirmeyiYakala()
     const { user } = uygulamayiAc(ADRES)
-    expect(await screen.findByRole('button', { name: 'PDF indir' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Markdown indir' }))
+    await user.click(await screen.findByRole('button', { name: 'Markdown indir' }))
     expect(await screen.findByRole('status')).toHaveTextContent('dir-beyani-faz-3.md indirildi.')
     expect(tikla).toHaveBeenCalledOnce()
     expect(olustur).toHaveBeenCalledOnce()
+  })
+
+  it('PDF indirir; hazırlanırken bekleme notu gösterir, iki düğme de kilitlenir (#51)', async () => {
+    const { olustur, tikla } = indirmeyiYakala()
+    // Sunucu PDF'i test bırakana kadar "hazırlıyor"; bekleme notu her seferinde görülebilsin.
+    let birak!: () => void
+    const hazir = new Promise<void>((r) => (birak = r))
+    server.use(
+      http.get('*/api/teams/:teamId/declaration', async () => {
+        await hazir
+        return new HttpResponse('%PDF-1.4\n', {
+          headers: {
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': 'attachment; filename="dir-beyani-faz-3.pdf"',
+          },
+        })
+      }),
+    )
+    const { user } = uygulamayiAc(ADRES)
+    await user.click(await screen.findByRole('button', { name: 'PDF indir' }))
+    expect(screen.getByText('PDF hazırlanıyor; 30 saniyeye kadar sürebilir.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Markdown indir' })).toBeDisabled()
+
+    birak()
+    expect(await screen.findByText('dir-beyani-faz-3.pdf indirildi.')).toBeInTheDocument()
+    expect(screen.queryByText(/PDF hazırlanıyor/)).not.toBeInTheDocument()
+    expect(tikla).toHaveBeenCalledOnce()
+    expect(olustur.mock.calls[0][0].type).toBe('application/pdf')
   })
 
   it('hız sınırında (429) Türkçe hata gösterir', async () => {

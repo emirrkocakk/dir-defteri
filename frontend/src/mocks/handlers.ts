@@ -447,7 +447,14 @@ export const handlers = [
     const sonuc = beyanVerisi(String(params.teamId), request)
     if (sonuc instanceof Response) return sonuc
     if (new URL(request.url).searchParams.get('format') === 'pdf') {
-      return hata(422, 'VALIDATION_ERROR', 'PDF dışa aktarma henüz etkin değil')
+      // Gerçek PDF sunucuda üretilir (#51); burada yalnız başlık ve dosya adı taklit edilir.
+      return new HttpResponse('%PDF-1.4\n% sahte beyan\n%%EOF\n', {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="dir-beyani-faz-${sonuc.faz.number}.pdf"`,
+          'X-Pending-Records': String(sonuc.sayim.pending),
+        },
+      })
     }
     return new HttpResponse(beyanMarkdown(sonuc), {
       headers: {

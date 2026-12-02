@@ -8,9 +8,11 @@ import { KonumCubugu } from '../components/KonumCubugu'
 import { Dugme, Secim, Uyari, Yukleniyor } from '../components/ui'
 
 // UC-06 · FR-11: faz için DIR beyanını dışa aktarma (yalnız lider). Önce sayım gösterilir
-// (kontrattaki "onay sorusu"), sonra Markdown indirilir. PDF, #39 bitene kadar kapalı.
+// (kontrattaki "onay sorusu"), sonra Markdown ya da PDF indirilir. PDF sunucuda tarayıcıyla
+// üretildiği için birkaç saniye sürer (staging ücretsiz planda ~11 sn; sınır 30 sn, T10).
 
 type Sayim = components['schemas']['DeclarationSummary']
+type Bicim = 'markdown' | 'pdf'
 
 const SAYIM_SATIRLARI: { anahtar: keyof Sayim; ad: string; ipucu: string }[] = [
   { anahtar: 'approved', ad: 'Onaylı kayıt', ipucu: 'Beyana girer' },
@@ -38,8 +40,9 @@ function SayimKartlari({ sayim }: { sayim: Sayim }) {
 }
 
 /** Content-Disposition'daki dosya adı; yoksa faz numarasından üretilir. */
-function dosyaAdi(baslik: string | null, faz: Phase) {
-  return /filename="([^"]+)"/.exec(baslik ?? '')?.[1] ?? `dir-beyani-faz-${faz.number}.md`
+function dosyaAdi(baslik: string | null, faz: Phase, bicim: Bicim) {
+  const uzanti = bicim === 'pdf' ? 'pdf' : 'md'
+  return /filename="([^"]+)"/.exec(baslik ?? '')?.[1] ?? `dir-beyani-faz-${faz.number}.${uzanti}`
 }
 
 function dosyayiIndir(icerik: Blob, ad: string) {
@@ -60,25 +63,25 @@ function dosyayiIndir(icerik: Blob, ad: string) {
 function IndirmeAlani({ ekipId, faz, sayim }: { ekipId: string; faz: Phase; sayim: Sayim }) {
   const [hata, setHata] = useState<string>()
   const [bildirim, setBildirim] = useState<string>()
-  const [indiriliyor, setIndiriliyor] = useState(false)
+  const [indirilen, setIndirilen] = useState<Bicim>()
 
-  async function indir() {
-    setIndiriliyor(true)
+  async function indir(bicim: Bicim) {
+    setIndirilen(bicim)
     setHata(undefined)
     setBildirim(undefined)
     try {
       const { data, error, response } = await api.GET('/teams/{teamId}/declaration', {
-        params: { path: { teamId: ekipId }, query: { phaseId: faz.id, format: 'markdown' } },
+        params: { path: { teamId: ekipId }, query: { phaseId: faz.id, format: bicim } },
         parseAs: 'blob',
       })
       if (!data) return setHata(hataMesaji(error))
-      const ad = dosyaAdi(response.headers.get('Content-Disposition'), faz)
+      const ad = dosyaAdi(response.headers.get('Content-Disposition'), faz, bicim)
       dosyayiIndir(data, ad)
       setBildirim(`${ad} indirildi.`)
     } catch (e) {
       setHata(hataMesaji(e))
     } finally {
-      setIndiriliyor(false)
+      setIndirilen(undefined)
     }
   }
 
@@ -93,11 +96,26 @@ function IndirmeAlani({ ekipId, faz, sayim }: { ekipId: string; faz: Phase; sayi
       {hata && <Uyari>{hata}</Uyari>}
       {bildirim && <Uyari tur="basari">{bildirim}</Uyari>}
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <span className="text-xs text-slate-500">PDF yakında eklenecek.</span>
-        <Dugme type="button" gorunum="ikincil" disabled>
+        {indirilen === 'pdf' && (
+          <span role="status" className="text-xs text-slate-500">
+            PDF hazırlanıyor; 30 saniyeye kadar sürebilir.
+          </span>
+        )}
+        <Dugme
+          type="button"
+          gorunum="ikincil"
+          onClick={() => void indir('pdf')}
+          yukleniyor={indirilen === 'pdf'}
+          disabled={!!indirilen}
+        >
           PDF indir
         </Dugme>
-        <Dugme type="button" onClick={() => void indir()} yukleniyor={indiriliyor}>
+        <Dugme
+          type="button"
+          onClick={() => void indir('markdown')}
+          yukleniyor={indirilen === 'markdown'}
+          disabled={!!indirilen}
+        >
           Markdown indir
         </Dugme>
       </div>
