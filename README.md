@@ -88,8 +88,13 @@ bilgisayardaki yerel PostgreSQL'i durdurun.
 ## Staging
 
 `main` dalına birleşen her sürüm CI kontrolleri geçtikten sonra Render'a otomatik dağıtılır
-([render.yaml](render.yaml)). Adres: *Render kurulumundan sonra eklenecek.* Dağıtım akışı, geri alma ve
+([render.yaml](render.yaml)). Adres: **https://dir-defteri-staging.onrender.com** (ücretsiz plan: 15 dk
+kullanılmayınca uyur, ilk açılış ~1 dk sürebilir). Dağıtım akışı, geri alma ve
 yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
+
+Staging veritabanında demo verisi yoktur (seed yalnız yerelde çalışır). Denemek için **Kayıt olun**
+bağlantısıyla hesap açıp bir ekip oluşturarak başlayın. Onay akışını görmek için ikinci bir hesapla
+ekibe katılmak gerekir (kişi kendi kaydını onaylayamaz).
 
 ## Testleri çalıştırma
 
@@ -100,6 +105,7 @@ yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
 | Frontend | `npm --prefix frontend test` | Vitest + Testing Library + MSW |
 | Uçtan uca (E2E) | `npm --prefix e2e test` (duman seti: `npm --prefix e2e run test:smoke`) | Playwright; önce `docker compose up -d --build`, ilk seferde `npm --prefix e2e ci` ve `npm --prefix e2e exec -- playwright install chromium`. Ayrıntı: [docs/test/e2e.md](docs/test/e2e.md) |
 | Lint | `npm run lint` ve `npm --prefix frontend run lint` | Karmaşıklık ≤ 10 |
+| Performans (k6) | `k6 run perf/load-test.js` | Uygulama açıkken (`docker compose up`); staging ve Docker ile çalıştırma: [perf/README.md](perf/README.md) |
 
 Veritabanı testleri için test DB'si:
 
