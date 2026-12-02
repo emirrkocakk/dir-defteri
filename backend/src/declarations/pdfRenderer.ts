@@ -109,56 +109,72 @@ async function resolveExecutablePath(): Promise<string | undefined> {
   return SYSTEM_BROWSER_CANDIDATES.find((candidate) => existsSync(candidate));
 }
 
+async function renderSinglePdf(
+  markdown: string,
+  timeoutMs: number
+): Promise<Buffer> {
+  const html = markdownToSafeHtml(markdown);
+  const browser = await puppeteer.launch({
+    headless: true,
+    executablePath: await resolveExecutablePath(),
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-background-networking",
+    ],
+  });
+
+  try {
+    const page = await browser.newPage();
+    await page.setJavaScriptEnabled(false);
+    await page.setOfflineMode(true);
+    await page.setRequestInterception(true);
+    page.on("request", (req) => {
+      if (isAllowedRequestUrl(req.url())) {
+        void req.continue();
+      } else {
+        void req.abort("blockedbyclient");
+      }
+    });
+
+    await page.setContent(html, {
+      waitUntil: "domcontentloaded",
+      timeout: timeoutMs,
+    });
+
+    const pdfBytes = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: { top: "20mm", right: "18mm", bottom: "20mm", left: "18mm" },
+      timeout: timeoutMs,
+    });
+
+    return Buffer.from(pdfBytes);
+  } finally {
+    await browser.close();
+  }
+}
+
 /**
  * Ağ erişimi kapalı Puppeteer ile PDF üretir (T9 SSRF önlemi, T10 zaman aşımı).
+ * Düşük bellekli ortamlarda (ör. 512 MB Render) OOM'u önlemek için eşzamanlı
+ * PDF üretimi en fazla 1 tarayıcı örneğiyle sınırlandırılır.
  */
 export function createPuppeteerPdfRenderer(): PdfRenderer {
+  let queue: Promise<unknown> = Promise.resolve();
+
   return {
-    async renderMarkdownToPdf(
+    renderMarkdownToPdf(
       markdown: string,
       timeoutMs = DEFAULT_PDF_TIMEOUT_MS
     ): Promise<Buffer> {
-      const html = markdownToSafeHtml(markdown);
-      const browser = await puppeteer.launch({
-        headless: true,
-        executablePath: await resolveExecutablePath(),
-        args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-          "--disable-background-networking",
-        ],
-      });
-
-      try {
-        const page = await browser.newPage();
-        await page.setJavaScriptEnabled(false);
-        await page.setOfflineMode(true);
-        await page.setRequestInterception(true);
-        page.on("request", (req) => {
-          if (isAllowedRequestUrl(req.url())) {
-            void req.continue();
-          } else {
-            void req.abort("blockedbyclient");
-          }
-        });
-
-        await page.setContent(html, {
-          waitUntil: "domcontentloaded",
-          timeout: timeoutMs,
-        });
-
-        const pdfBytes = await page.pdf({
-          format: "A4",
-          printBackground: true,
-          margin: { top: "20mm", right: "18mm", bottom: "20mm", left: "18mm" },
-          timeout: timeoutMs,
-        });
-
-        return Buffer.from(pdfBytes);
-      } finally {
-        await browser.close();
-      }
+      const task = queue.then(
+        () => renderSinglePdf(markdown, timeoutMs),
+        () => renderSinglePdf(markdown, timeoutMs)
+      );
+      queue = task.catch(() => undefined);
+      return task;
     },
   };
 }

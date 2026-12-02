@@ -247,16 +247,24 @@ describe("T9: Markdown kaçışı, alıntı bloğu ve içerik koruması", () => 
       "PRIVATE KEY-----\nTEST_KEY_BODY_ONLY\n-----END ",
       "PRIVATE KEY-----",
     ].join("");
+    const truncatedPem = [
+      "-----BEGIN ",
+      "RSA PRIVATE KEY-----\nKESILMIS_ANAHTAR_GOVDESI_SIZMAMALI",
+    ].join("");
 
     expect(redactSecrets(`Anahtar: ${fakeApiKey}`)).toBe("Anahtar: [GİZLENDİ]");
     expect(redactSecrets(`AWS: ${fakeAwsKey}`)).toBe("AWS: [GİZLENDİ]");
     expect(redactSecrets(`GH: ${fakeGhToken}`)).toBe("GH: [GİZLENDİ]");
     expect(redactSecrets(pemKey)).toBe("[GİZLENDİ]");
+    expect(redactSecrets(`Ön metin\n${truncatedPem}`)).toBe(
+      "Ön metin\n[GİZLENDİ]"
+    );
 
     const data = makeMultiMemberPhaseData();
     data.tasks[0].records[0].warnings = ["SECRET_PATTERN", "VETO_PRIVACY"];
     data.tasks[0].records[0].prompt = `API anahtarı ${fakeApiKey} ve ${fakeAwsKey} ile çağrı yap`;
     data.tasks[0].records[0].outputSummary = `Özel anahtar:\n${pemKey}`;
+    data.tasks[0].records[0].humanIntervention = `Kesilmiş anahtar:\n${truncatedPem}`;
 
     const { markdown } = renderMarkdownDeclaration(data);
     const html = markdownToSafeHtml(markdown);
@@ -264,9 +272,11 @@ describe("T9: Markdown kaçışı, alıntı bloğu ve içerik koruması", () => 
     expect(markdown).not.toContain(fakeApiKey);
     expect(markdown).not.toContain(fakeAwsKey);
     expect(markdown).not.toContain("TEST_KEY_BODY_ONLY");
+    expect(markdown).not.toContain("KESILMIS_ANAHTAR_GOVDESI_SIZMAMALI");
     expect(markdown).toContain("\\[GİZLENDİ\\]");
     expect(html).not.toContain(fakeApiKey);
     expect(html).not.toContain(fakeAwsKey);
+    expect(html).not.toContain("KESILMIS_ANAHTAR_GOVDESI_SIZMAMALI");
     expect(html).toContain("[GİZLENDİ]");
   });
 });
