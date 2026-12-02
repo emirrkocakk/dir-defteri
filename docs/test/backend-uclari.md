@@ -4,7 +4,8 @@ Bu belge #37 kapsamındaki uçların test case'lerini tutar. F4-10 (#44) bunlar�
 `docs/kalite-ve-test.md` ana tablosuna taşır. Beklenen sonuçlar `openapi.yaml`, FR-02, FR-13, R-09 ve
 R-16'dan elle yazıldı; kod çıktısından kopyalanmadı.
 
-Testler: `backend/src/teams/invite.test.ts` (birim + entegrasyon, `validateResponses: true`).
+Testler: `backend/src/teams/invite.test.ts` ve `backend/src/teams/insights.test.ts` (birim + entegrasyon,
+`validateResponses: true`).
 Çalıştırma: `docker compose up -d test-db`, test veritabanına migrasyon, sonra
 `npm --prefix backend test -- src/teams/invite.test.ts`.
 
@@ -27,4 +28,18 @@ Testler: `backend/src/teams/invite.test.ts` (birim + entegrasyon, `validateRespo
 **Bilinen sınır (TC-33):** Test davranışı doğrular ama satır kilidini kanıtlamaz; `forUpdate` geçici
 kaldırıldığında da geçti (istekler yerelde fiilen sıralı işleniyor). Kilit kodda tutulur.
 
-Kalan TC-18 ve TC-34–TC-35 (Değerlendirici salt okunur, pano, geçmiş) sonraki PR'larda eklenir.
+## Pano, geçmiş ve Değerlendirici (FR-12, FR-13, FR-14)
+
+Pano ortalaması kuralı (ekip kararı, 2026-12-02): ortalamaya yalnız onaylı ve puanlı kayıtlar girer;
+beyanla tutarlı olsun diye taslak ve onay bekleyen kayıtlar sayılır ama ortalamaya girmez.
+
+| TC | Gereksinim | Seviye | Girdi ve koşul | Beklenen sonuç |
+| --- | --- | --- | --- | --- |
+| TC-34a | FR-12 | Birim (sınır değer) | Boş liste; [51, 29]; [51, 28]; [1, 2, 2] | `null`; 40; 39,5; 1,7 (bir ondalığa yuvarlanır) |
+| TC-34b | FR-12, R-16 | Birim | Onaylı 80, onaylı veto (0), taslak, onay bekleyen 50 kayıt; değerlendirici üye | Değerlendirici listede yok; `recordCount` 4; ortalama 40 (yalnız onaylılar) |
+| TC-34 | FR-12 | Entegrasyon | Lider, iki üye, değerlendirici; A, B görevleri faz 1, C görevi faz 2; onaylı 80 ve 51, taslak 3, puansız kayıt | Tüm fazlar: Ayşe 0/0/`null`, Burak 2/3/80, Cem 2/1/51; değerlendirici yok |
+| TC-34 (faz) | FR-12 | Entegrasyon | Aynı veri, `phaseId` faz 1 / faz 2 | Faz 1: Burak 2/3/80, Cem 1/0/`null`; faz 2: Burak 0/0/`null`, Cem 1/1/51 |
+| TC-34 (izolasyon) | FR-12, T6 | Entegrasyon (güvenlik) | Başka ekibin kullanıcısı; başka ekibin fazı | İkisi de 404 `NOT_FOUND` |
+| TC-35 | FR-14 | Entegrasyon | Kayıt oluşturulur, puanlanır, onaya gönderilir, onaylanır | Eskiden yeniye `created`, `scored`, `submitted`, `approved`; ilk değişiklik `{status: {from: null, to: "draft"}}` |
+| TC-35 (izolasyon) | FR-14, T6 | Entegrasyon (güvenlik) | Başka ekibin kullanıcısı; olmayan kayıt | 404 `NOT_FOUND` |
+| TC-18 | FR-13 | Entegrasyon (güvenlik) | Değerlendirici panoyu ve geçmişi okur; kayıt oluşturur, günceller, puanlar, onaylar | Okuma 200; dört yazma işlemi 403 `FORBIDDEN` |
