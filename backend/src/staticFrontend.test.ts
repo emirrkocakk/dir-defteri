@@ -67,6 +67,23 @@ describe("frontend sunumu (STATIC_DIR)", () => {
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
 
+  it("arayüz güvenlik başlıklarıyla gelir: iframe'e alınamaz, yalnız kendi kökeninden betik", async () => {
+    const res = await request(setup(dir)).get("/");
+    const csp = res.headers["content-security-policy"];
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+    expect(res.headers["x-frame-options"]).toBe("DENY");
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["referrer-policy"]).toBe("no-referrer");
+  });
+
+  it("API yanıtları da aynı başlıkları taşır", async () => {
+    const res = await request(setup(dir)).get("/api/auth/me");
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["x-frame-options"]).toBe("DENY");
+  });
+
   it("STATIC_DIR yoksa arayüz sunulmaz", async () => {
     const res = await request(setup()).get("/");
     expect(res.status).toBe(404);

@@ -38,6 +38,22 @@ flowchart LR
   Bu yüzden ilk kurulumda ve her sürümde elle migrasyon gerekmez.
 - `/health` ucu 200 döner. Docker Compose ve Render sağlık kontrolü bu ucu kullanır.
 - Her PR'da CI imajı derler (`docker-build` işi). Derlenmeyen bir imaj `develop`'a giremez.
+- Tüm yanıtlar güvenlik başlıklarıyla gelir (`helmet`): `Content-Security-Policy` yalnız kendi
+  kökeninden betik, stil ve bağlantıya izin verir; `frame-ancestors 'none'` ve
+  `X-Frame-Options: DENY` arayüzün başka sitede iframe'e alınmasını (clickjacking) engeller;
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. Arayüze dış kaynak (CDN yazı
+  tipi, analitik vb.) eklenirse CSP'nin `app.ts`'te güncellenmesi gerekir.
+- Yerel Compose'da veritabanı portları yalnız `127.0.0.1`'e açılır; varsayılan parolalı PostgreSQL
+  yerel ağdaki başka bilgisayarlardan erişilemez.
+
+### Bilinen risk: çalışma imajındaki geliştirme bağımlılıkları
+
+Açılışta migrasyonu çalıştıran Prisma CLI geliştirme bağımlılığı olduğu için çalışma imajında
+bağımlılıklar budanmaz. Bu, imajı büyütür (~1,2 GB) ve saldırı yüzeyini genişletir: kullanılmayan
+araçlardaki bir zafiyet (ör. Aralık 2026'daki `tar` açıkları) imajda da bulunur. Kabul gerekçesi:
+uygulama bu araçları çalışma sırasında kullanmaz, dışarıdan dosya/arşiv almaz ve `npm audit` her PR'da
+engelleyici. Faz 5'te iyileştirme: migrasyonu ayrı bir "migrate" aşamasında/işinde çalıştırıp çalışma
+imajını `npm ci --omit=dev` ile kurmak.
 
 ## Ortam değişkenleri
 
@@ -87,7 +103,19 @@ Hatalı bir sürüm yayına çıkarsa:
 
 ## Yedek (NFR-09)
 
-Render'ın ücretsiz PostgreSQL planı otomatik yedek almaz ve 30 gün sonra sona erer. Bu yüzden:
+Render'ın ücretsiz PostgreSQL planı otomatik yedek almaz ve **oluşturulduktan 30 gün sonra sona erer**
+(süre bitince 14 gün içinde yükseltilmezse silinir).
+
+| | Tarih |
+| --- | --- |
+| Staging veritabanı oluşturuldu | *Render kurulumunda yazılacak* |
+| Son kullanma (oluşturma + 30 gün) | *Render kurulumunda yazılacak* |
+| Faz 4 sunumu | 17 Aralık 2026 |
+| Faz 5 sunumu ve teslim | *Takvime göre yazılacak* |
+
+Veritabanı 2 Aralık civarında oluşturulursa Faz 4 sunumunu karşılar, ancak Ocak başında sona erer;
+Faz 5 demosu bundan sonraysa demodan önce yeni bir ücretsiz veritabanı açılıp son yedek geri
+yüklenir (aşağıdaki adımlar) ya da plan yükseltilir. Bu yüzden:
 
 - Her sürümden önce ve haftada bir elle yedek alınır:
 

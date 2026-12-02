@@ -3,6 +3,7 @@ import path from "node:path";
 import cookieParser from "cookie-parser";
 import express, { type Request } from "express";
 import * as OpenApiValidator from "express-openapi-validator";
+import helmet from "helmet";
 import { createAuthRouter } from "./auth/authRouter.js";
 import { SESSION_COOKIE, verifySession } from "./auth/session.js";
 import type { UserRepository } from "./auth/userRepository.js";
@@ -55,6 +56,33 @@ function openApiPath(): string {
 }
 
 /**
+ * Güvenlik başlıkları (T6/T9, #46 incelemesi). Arayüz yalnız kendi kökeninden betik, stil ve
+ * bağlantı kullanır (Vite çıktısında satır içi betik yok); başka sitede iframe'e alınamaz
+ * (frame-ancestors 'none' + X-Frame-Options: DENY → clickjacking).
+ */
+function securityHeaders() {
+  return helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        imgSrc: ["'self'", "data:"],
+        fontSrc: ["'self'"],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+    frameguard: { action: "deny" },
+    referrerPolicy: { policy: "no-referrer" },
+  });
+}
+
+/**
  * Derlenmiş frontend'i sunar. /api dışındaki bilinmeyen GET istekleri index.html'e düşer; böylece
  * React yönlendiricisinin adresleri (ör. /ekip/...) sayfa yenilenince de açılır.
  */
@@ -81,6 +109,7 @@ export function createApp({
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy);
+  app.use(securityHeaders());
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
 
