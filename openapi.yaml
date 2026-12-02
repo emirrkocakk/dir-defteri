@@ -1,19 +1,48 @@
 openapi: 3.1.0
 info:
   title: DIR Defteri API
-  version: 0.1.0
+  version: 0.3.0
   description: >
-    Faz 2'de tanımlanan API kontratının ilk taslağı. Kod bu dosyaya uyar; değişiklik önce
-    burada yapılır (frontend ve backend sorumlusunun onayıyla). Kimlik doğrulama httpOnly
-    çerezdeki JWT ile yapılır.
+    DIR Defteri API kontratı. Kod bu dosyaya uyar; değişiklik önce burada yapılır (frontend ve
+    backend sorumlusunun onayıyla). Kimlik doğrulama httpOnly çerezdeki JWT ile yapılır.
+
+
+    Ortak kurallar:
+
+    - Şemaya uymayan her istek (tip, aralık, zorunlu alan, enum) **422 VALIDATION_ERROR** döner;
+    express-openapi-validator'ın varsayılan 400 yanıtı hata işleyicide 422'ye çevrilir.
+
+    - Oturum yoksa veya süresi dolmuşsa **401 UNAUTHENTICATED**.
+
+    - Kullanıcının üyesi olmadığı ekibe ait her kaynak (ekip, faz, görev, kayıt) **404 NOT_FOUND**
+    döner; kaynağın varlığı sızdırılmaz (T6, TC-16).
+
+    - Üyesi olduğu ekipte rolünün yetmediği işlem **403 FORBIDDEN** döner (ör. Değerlendirici'nin
+    yazma girişimi, TC-18).
+
+    - Rol ve sahiplik yalnız sunucuda veritabanından okunur; istek gövdesindeki rol alanları yok sayılır.
+
+
+    Kayıt durumları (arayüzdeki karşılıkları): draft = taslak, pending_review = onay bekliyor,
+    approved = onaylı, changes_requested = düzeltme bekliyor.
 servers:
   - url: http://localhost:3000/api
 security:
   - cookieAuth: []
 
+tags:
+  - name: auth
+  - name: teams
+  - name: phases
+  - name: tasks
+  - name: ai-records
+  - name: export
+
 paths:
   /auth/register:
     post:
+      tags: [auth]
+      operationId: register
       summary: Kayıt (UC-01, FR-01)
       security: []
       requestBody:
@@ -22,12 +51,19 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/RegisterRequest' }
       responses:
-        '201': { description: Kullanıcı oluşturuldu, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '201':
+          description: Kullanıcı oluşturuldu
+          content: { application/json: { schema: { $ref: '#/components/schemas/User' } } }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /auth/login:
     post:
+      tags: [auth]
+      operationId: login
       summary: Giriş; oturum çerezini ayarlar (UC-01, FR-01)
+      description: >
+        Aynı e-posta + IP çifti için 15 dakikada 5 hatalı deneme; 6. denemede 429 RATE_LIMITED (T1, TC-02).
+        Hatalı e-posta ile hatalı parola aynı yanıtı verir (hesap varlığı sızdırılmaz).
       security: []
       requestBody:
         required: true
@@ -35,11 +71,46 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/LoginRequest' }
       responses:
-        '200': { description: Giriş başarılı, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } }
+        '200':
+          description: Giriş başarılı; Set-Cookie ile `session` çerezi (httpOnly, Secure, SameSite, 1 saat)
+          content: { application/json: { schema: { $ref: '#/components/schemas/User' } } }
         '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /teams:
+  /auth/logout:
     post:
+      tags: [auth]
+      operationId: logout
+      summary: Çıkış; oturum çerezini siler
+      responses:
+        '204': { description: Çıkış yapıldı }
+        '401': { $ref: '#/components/responses/Error' }
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Oturumdaki kullanıcı
+      responses:
+        '200':
+          description: Kullanıcı
+          content: { application/json: { schema: { $ref: '#/components/schemas/User' } } }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /teams:
+    get:
+      tags: [teams]
+      operationId: listMyTeams
+      summary: Kullanıcının üyesi olduğu ekipler ve oradaki rolü
+      responses:
+        '200':
+          description: Ekip listesi
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/TeamSummary' } }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [teams]
+      operationId: createTeam
       summary: Ekip oluşturma; oluşturan Lider olur (UC-01, FR-02)
       requestBody:
         required: true
@@ -47,11 +118,28 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CreateTeamRequest' }
       responses:
-        '201': { description: Ekip oluşturuldu, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
+        '201':
+          description: Ekip oluşturuldu
+          content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } }
+        '401': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /teams/{teamId}:
+    get:
+      tags: [teams]
+      operationId: getTeam
+      summary: Ekip ayrıntısı ve üyeler
+      parameters: [ { $ref: '#/components/parameters/TeamId' } ]
+      responses:
+        '200':
+          description: Ekip
+          content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /teams/{teamId}/invites:
     post:
-      summary: Davet bağlantısı üretme — Lider (UC-01, FR-02, FR-13)
+      tags: [teams]
+      operationId: createInvite
+      summary: Davet bağlantısı üretme — Lider (UC-01, UC-08, FR-02, FR-13)
       parameters: [ { $ref: '#/components/parameters/TeamId' } ]
       requestBody:
         required: true
@@ -59,6 +147,7 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [role]
               properties:
                 role: { type: string, enum: [member, evaluator] }
@@ -73,20 +162,74 @@ paths:
                 properties:
                   token: { type: string }
                   expiresAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /invites/{token}/accept:
     post:
+      tags: [teams]
+      operationId: acceptInvite
       summary: Davete katılma (UC-01)
+      description: >
+        410 INVITE_EXPIRED: süresi dolmuş veya kullanılmış bağlantı (TC-03).
+        409 TEAM_FULL: üye sayısı maxMembers'a ulaşmış (Değerlendiriciler sayılmaz).
+        409 ALREADY_MEMBER: kullanıcı zaten ekipte.
       parameters:
-        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: token, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
       responses:
-        '200': { description: Ekibe katıldı, content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } } }
-        '410': { $ref: '#/components/responses/Error' }
+        '200':
+          description: Ekibe katıldı
+          content: { application/json: { schema: { $ref: '#/components/schemas/Team' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+
+  /teams/{teamId}/phases:
+    get:
+      tags: [phases]
+      operationId: listPhases
+      summary: Ekibin fazları (UC-02, FR-03)
+      parameters: [ { $ref: '#/components/parameters/TeamId' } ]
+      responses:
+        '200':
+          description: Faz listesi, numaraya göre sıralı
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Phase' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [phases]
+      operationId: createPhase
+      summary: Faz oluşturma — Lider (UC-02, FR-03)
+      description: 409 PHASE_NUMBER_TAKEN — ekipte aynı numaralı faz varsa.
+      parameters: [ { $ref: '#/components/parameters/TeamId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PhaseInput' }
+      responses:
+        '201':
+          description: Faz oluşturuldu
+          content: { application/json: { schema: { $ref: '#/components/schemas/Phase' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /teams/{teamId}/tasks:
     post:
+      tags: [tasks]
+      operationId: createTask
       summary: Görev oluşturma ve atama — Lider (UC-02, FR-03, FR-04)
+      description: >
+        Son tarih fazın bitişinden sonraysa görev oluşturulur, yanıtta DUE_AFTER_PHASE_END uyarısı döner.
+        assigneeIds boş olabilir (görev "atanmamış" listesine düşer); dolu ise her kimlik ekibin
+        lead/member rolündeki bir üyesi olmalıdır, aksi halde 422.
       parameters: [ { $ref: '#/components/parameters/TeamId' } ]
       requestBody:
         required: true
@@ -94,23 +237,54 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CreateTaskRequest' }
       responses:
-        '201': { description: Görev oluşturuldu, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '201':
+          description: Görev oluşturuldu
+          content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
     get:
+      tags: [tasks]
+      operationId: listTasks
       summary: Ekibin görevleri (UC-02)
-      parameters: [ { $ref: '#/components/parameters/TeamId' } ]
+      parameters:
+        - { $ref: '#/components/parameters/TeamId' }
+        - { name: phaseId, in: query, required: false, schema: { type: string, format: uuid } }
+        - name: unassigned
+          in: query
+          required: false
+          description: true ise yalnız kimseye atanmamış görevler
+          schema: { type: boolean }
       responses:
         '200':
           description: Görev listesi
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Task' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /tasks/{taskId}:
+    get:
+      tags: [tasks]
+      operationId: getTask
+      summary: Görev ayrıntısı
+      parameters: [ { $ref: '#/components/parameters/TaskId' } ]
+      responses:
+        '200':
+          description: Görev
+          content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } }
+        '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
   /tasks/{taskId}/no-ai:
     put:
-      summary: Görevi "YZ kullanılmadı" olarak işaretleme (UC-03, FR-06)
+      tags: [tasks]
+      operationId: setNoAiUsed
+      summary: Görevi "YZ kullanılmadı" olarak işaretleme — atanmış üye veya Lider (UC-03, FR-06)
+      description: >
+        Görevin DIR sonucu "uygulanmaz" olur; yüksek riskli olsa da veto uygulanmaz (TC-09).
+        Görevde YZ kaydı varken noAiUsed=true gönderilirse 409 TASK_HAS_RECORDS.
       parameters: [ { $ref: '#/components/parameters/TaskId' } ]
       requestBody:
         required: true
@@ -118,16 +292,43 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [noAiUsed]
               properties:
                 noAiUsed: { type: boolean }
       responses:
-        '200': { description: Güncellendi, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '200':
+          description: Güncellendi
+          content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /tasks/{taskId}/ai-records:
+    get:
+      tags: [ai-records]
+      operationId: listTaskRecords
+      summary: Görevin YZ kayıtları
+      parameters: [ { $ref: '#/components/parameters/TaskId' } ]
+      responses:
+        '200':
+          description: Kayıt listesi
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AiRecord' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
     post:
+      tags: [ai-records]
+      operationId: createRecord
       summary: YZ kaydı ekleme — atanmış üye (UC-03, FR-05, FR-16)
+      description: >
+        Kayıt "draft" durumunda oluşur. humanIntervention boşsa PASSIVE_DELEGATION uyarısı döner
+        (kayda izin verilir). Metinde gizli anahtar kalıbı varsa ve acknowledgeSecretWarning true
+        değilse kayıt oluşmaz: 422 SECRET_PATTERN_DETECTED (TC-17). Görev "YZ kullanılmadı"
+        işaretliyse 409 TASK_MARKED_NO_AI.
       parameters: [ { $ref: '#/components/parameters/TaskId' } ]
       requestBody:
         required: true
@@ -135,13 +336,33 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/AiRecordInput' }
       responses:
-        '201': { description: Taslak kayıt, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } } }
+        '201':
+          description: Taslak kayıt
+          content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
   /ai-records/{recordId}:
+    get:
+      tags: [ai-records]
+      operationId: getRecord
+      summary: Kayıt ayrıntısı (TC-16 başka ekip için 404)
+      parameters: [ { $ref: '#/components/parameters/RecordId' } ]
+      responses:
+        '200':
+          description: Kayıt
+          content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
     patch:
-      summary: Kaydı düzenleme; onaylıysa onay düşer (FR-15, FR-14)
+      tags: [ai-records]
+      operationId: updateRecord
+      summary: Kaydı düzenleme — kayıt sahibi (FR-14, FR-15, FR-16)
+      description: >
+        Kayıt "approved" ise onay düşer, durum "pending_review" olur ve yanıtta APPROVAL_RESET
+        uyarısı döner (TC-14). Her değişiklik geçmişe yazılır. Gizli anahtar kuralı POST ile aynıdır.
       parameters: [ { $ref: '#/components/parameters/RecordId' } ]
       requestBody:
         required: true
@@ -149,13 +370,39 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/AiRecordPatch' }
       responses:
-        '200': { description: Güncellendi, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } } }
+        '200':
+          description: Güncellendi
+          content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /ai-records/{recordId}/history:
+    get:
+      tags: [ai-records]
+      operationId: getRecordHistory
+      summary: Kaydın değişiklik geçmişi (FR-14)
+      parameters: [ { $ref: '#/components/parameters/RecordId' } ]
+      responses:
+        '200':
+          description: Eskiden yeniye sıralı geçmiş
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/HistoryEntry' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /ai-records/{recordId}/score:
     put:
+      tags: [ai-records]
+      operationId: scoreRecord
       summary: D, I, R puanlama; DIR% döner — kayıt sahibi (UC-04, FR-07–FR-09)
+      description: >
+        Puan DIR V2'ye göre hesaplanır (R-20): dirPercent = Math.floor((d*i*r*8)/10), band ile döner.
+        Görev yüksek riskliyse ve R < 4 ise dirPercent 0, vetoed true ve VETO_LOW_REVIEW uyarısı
+        döner (200; bu bir hata değil uyarıdır). Kayıt FR-16 uyarısı onaylanarak kaydedildiyse
+        (gizlilik vetosu) gönderilen d yerine d = 1 kaydedilir, dirPercent 0, vetoed true ve VETO_PRIVACY
+        uyarısı döner (TC-25). Veto edilen kaydın bandı 0-10'dur. Kayıt "approved" ise puan değişikliği de onayı
+        düşürür (FR-15, APPROVAL_RESET).
       parameters: [ { $ref: '#/components/parameters/RecordId' } ]
       requestBody:
         required: true
@@ -163,13 +410,38 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ScoreInput' }
       responses:
-        '200': { description: Puanlandı, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } } }
+        '200':
+          description: Puanlandı
+          content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+  /ai-records/{recordId}/submit:
+    post:
+      tags: [ai-records]
+      operationId: submitRecord
+      summary: Onaya gönderme — kayıt sahibi (UC-04 son adım)
+      description: >
+        draft veya changes_requested → pending_review. Puan yoksa 409 SCORE_REQUIRED;
+        başka durumdaysa 409 INVALID_STATUS.
+      parameters: [ { $ref: '#/components/parameters/RecordId' } ]
+      responses:
+        '200':
+          description: Onay bekliyor
+          content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /ai-records/{recordId}/review:
     post:
+      tags: [ai-records]
+      operationId: reviewRecord
       summary: Onaylama veya düzeltmeye gönderme — sahibi dışındaki üye (UC-05, FR-10)
+      description: >
+        Kayıt sahibi kendi kaydını inceleyemez: 403 SELF_REVIEW_FORBIDDEN, durum değişmez (TC-13).
+        Değerlendirici inceleyemez: 403 FORBIDDEN. Kayıt pending_review değilse 409 INVALID_STATUS.
       parameters: [ { $ref: '#/components/parameters/RecordId' } ]
       requestBody:
         required: true
@@ -177,27 +449,94 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ReviewInput' }
       responses:
-        '200': { description: Durum güncellendi, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } } }
+        '200':
+          description: Durum güncellendi
+          content: { application/json: { schema: { $ref: '#/components/schemas/AiRecord' } } }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
-  /teams/{teamId}/declaration:
+        '422': { $ref: '#/components/responses/Error' }
+  /teams/{teamId}/review-queue:
     get:
-      summary: Faz için DIR beyanını dışa aktarma — Lider (UC-06, FR-11)
+      tags: [ai-records]
+      operationId: getReviewQueue
+      summary: Onay kuyruğu — kullanıcının inceleyebileceği pending_review kayıtları (UC-05)
+      description: Kullanıcının kendi kayıtları kuyrukta yer almaz. Değerlendirici için boş liste döner.
+      parameters: [ { $ref: '#/components/parameters/TeamId' } ]
+      responses:
+        '200':
+          description: Kayıt listesi
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AiRecord' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /teams/{teamId}/dashboard:
+    get:
+      tags: [teams]
+      operationId: getDashboard
+      summary: Ekip katkı panosu (UC-07, FR-12)
       parameters:
         - { $ref: '#/components/parameters/TeamId' }
-        - { name: phase, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 5 } }
+        - { name: phaseId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Üye başına özet
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MemberContribution' } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /teams/{teamId}/declaration/summary:
+    get:
+      tags: [export]
+      operationId: getDeclarationSummary
+      summary: Dışa aktarma öncesi sayım — Lider (UC-06 onay sorusu)
+      description: >
+        Arayüz bu sayıları gösterip kullanıcıya devam etmek isteyip istemediğini sorar;
+        sonra beyan ucunu çağırır.
+      parameters:
+        - { $ref: '#/components/parameters/TeamId' }
+        - { $ref: '#/components/parameters/PhaseIdQuery' }
+      responses:
+        '200':
+          description: Sayım
+          content: { application/json: { schema: { $ref: '#/components/schemas/DeclarationSummary' } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /teams/{teamId}/declaration:
+    get:
+      tags: [export]
+      operationId: exportDeclaration
+      summary: Faz için DIR beyanını dışa aktarma — Lider (UC-06, FR-11)
+      description: >
+        Beyana onaylı kayıtlar girer. İstisna (R-08): ekipte kayıt sahibi dışında onaylayabilecek
+        lead/member rolünde kimse yoksa, pending_review kayıtlar "onaysız" etiketiyle girer.
+        "YZ kullanılmadı" görevler "uygulanmaz" olarak listelenir. Beyana girmeyen bekleyen kayıt
+        sayısı X-Pending-Records başlığındadır. Kullanıcı başına hız sınırı ve 30 sn zaman aşımı (T10).
+      parameters:
+        - { $ref: '#/components/parameters/TeamId' }
+        - { $ref: '#/components/parameters/PhaseIdQuery' }
         - { name: format, in: query, required: true, schema: { type: string, enum: [markdown, pdf] } }
       responses:
         '200':
-          description: Beyan dosyası; bekleyen kayıt sayısı X-Pending-Records başlığında
+          description: Beyan dosyası
           headers:
             X-Pending-Records: { schema: { type: integer, minimum: 0 } }
+            Content-Disposition: { schema: { type: string } }
           content:
             text/markdown: { schema: { type: string } }
             application/pdf: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
 
 components:
@@ -207,6 +546,7 @@ components:
     TeamId: { name: teamId, in: path, required: true, schema: { type: string, format: uuid } }
     TaskId: { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
     RecordId: { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+    PhaseIdQuery: { name: phaseId, in: query, required: true, schema: { type: string, format: uuid } }
   responses:
     Error:
       description: Hata
@@ -218,22 +558,54 @@ components:
       type: object
       required: [code, message]
       properties:
-        code: { type: string, examples: [VETO_LOW_REVIEW, SELF_REVIEW_FORBIDDEN, VALIDATION_ERROR, INVITE_EXPIRED] }
+        code:
+          type: string
+          description: Makine tarafından okunur hata kodu; arayüz metni message alanındadır.
+          enum:
+            - VALIDATION_ERROR
+            - UNAUTHENTICATED
+            - FORBIDDEN
+            - NOT_FOUND
+            - RATE_LIMITED
+            - EMAIL_TAKEN
+            - INVITE_EXPIRED
+            - TEAM_FULL
+            - ALREADY_MEMBER
+            - PHASE_NUMBER_TAKEN
+            - TASK_HAS_RECORDS
+            - TASK_MARKED_NO_AI
+            - SECRET_PATTERN_DETECTED
+            - SELF_REVIEW_FORBIDDEN
+            - SCORE_REQUIRED
+            - INVALID_STATUS
+            - INTERNAL_ERROR
         message: { type: string }
+        details:
+          type: array
+          description: VALIDATION_ERROR ve SECRET_PATTERN_DETECTED için alan bazında ayrıntı
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, examples: [d, tool, prompt] }
+              message: { type: string }
+
     RegisterRequest:
       type: object
+      additionalProperties: false
       required: [name, email, password]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
-        email: { type: string, format: email }
+        email: { type: string, format: email, maxLength: 254 }
         studentNo: { type: string, maxLength: 20 }
         password: { type: string, minLength: 8, maxLength: 128 }
     LoginRequest:
       type: object
+      additionalProperties: false
       required: [email, password]
       properties:
-        email: { type: string, format: email }
-        password: { type: string }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128 }
     User:
       type: object
       required: [id, name, email]
@@ -242,18 +614,33 @@ components:
         name: { type: string }
         email: { type: string, format: email }
         studentNo: { type: string }
+
+    Role:
+      type: string
+      enum: [lead, member, evaluator]
     CreateTeamRequest:
       type: object
+      additionalProperties: false
       required: [name, course, term]
+      description: minMembers ≤ maxMembers olmalıdır, aksi halde 422. Değerlendiriciler sayılmaz.
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
-        course: { type: string, maxLength: 100 }
-        term: { type: string, maxLength: 20 }
-        minMembers: { type: integer, minimum: 1, default: 6 }
-        maxMembers: { type: integer, minimum: 1, default: 7 }
+        course: { type: string, minLength: 1, maxLength: 100 }
+        term: { type: string, minLength: 1, maxLength: 20 }
+        minMembers: { type: integer, minimum: 2, maximum: 20, default: 5 }
+        maxMembers: { type: integer, minimum: 2, maximum: 20, default: 7 }
+    TeamSummary:
+      type: object
+      required: [id, name, myRole]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        course: { type: string }
+        term: { type: string }
+        myRole: { $ref: '#/components/schemas/Role' }
     Team:
       type: object
-      required: [id, name, members]
+      required: [id, name, minMembers, maxMembers, members, warnings]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -269,54 +656,107 @@ components:
             properties:
               userId: { type: string, format: uuid }
               name: { type: string }
-              role: { type: string, enum: [lead, member, evaluator] }
-    CreateTaskRequest:
+              role: { $ref: '#/components/schemas/Role' }
+        warnings:
+          type: array
+          description: TEAM_INCOMPLETE — lead/member sayısı minMembers'tan az (UC-01)
+          items: { type: string, enum: [TEAM_INCOMPLETE] }
+
+    PhaseInput:
       type: object
-      required: [phase, title, assigneeIds]
+      additionalProperties: false
+      required: [number, name, startDate, endDate]
+      description: startDate ≤ endDate olmalıdır, aksi halde 422.
       properties:
-        phase: { type: integer, minimum: 1, maximum: 5 }
-        title: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: string, maxLength: 10000 }
-        dueDate: { type: string, format: date }
-        assigneeIds: { type: array, items: { type: string, format: uuid } }
-        highRisk: { type: boolean, default: false }
-    Task:
+        number: { type: integer, minimum: 1, maximum: 5 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+    Phase:
       type: object
-      required: [id, teamId, phase, title, highRisk, noAiUsed, assigneeIds]
+      required: [id, teamId, number, name, startDate, endDate]
       properties:
         id: { type: string, format: uuid }
         teamId: { type: string, format: uuid }
-        phase: { type: integer }
+        number: { type: integer }
+        name: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+
+    CreateTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [phaseId, title, assigneeIds]
+      properties:
+        phaseId: { type: string, format: uuid }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 10000 }
+        dueDate: { type: string, format: date }
+        assigneeIds:
+          type: array
+          uniqueItems: true
+          maxItems: 20
+          items: { type: string, format: uuid }
+        highRisk: { type: boolean, default: false }
+    Task:
+      type: object
+      required: [id, teamId, phaseId, title, highRisk, noAiUsed, assigneeIds, warnings]
+      properties:
+        id: { type: string, format: uuid }
+        teamId: { type: string, format: uuid }
+        phaseId: { type: string, format: uuid }
         title: { type: string }
         description: { type: string }
         dueDate: { type: string, format: date }
         highRisk: { type: boolean }
-        noAiUsed: { type: boolean }
+        noAiUsed: { type: boolean, description: true ise görevin DIR sonucu "uygulanmaz" }
         assigneeIds: { type: array, items: { type: string, format: uuid } }
+        warnings:
+          type: array
+          items: { type: string, enum: [DUE_AFTER_PHASE_END] }
+
+    AiTool:
+      type: string
+      enum: [claude, chatgpt, copilot, gemini, other]
     AiRecordInput:
       type: object
+      additionalProperties: false
       required: [tool, purpose, prompt, outputSummary, humanIntervention, verificationEvidence]
       properties:
-        tool: { type: string, enum: [claude, chatgpt, copilot, other] }
-        toolOther: { type: string, maxLength: 100 }
+        tool: { $ref: '#/components/schemas/AiTool' }
+        toolOther: { type: string, minLength: 1, maxLength: 100, description: tool=other ise zorunlu }
         purpose: { type: string, minLength: 1, maxLength: 10000 }
         prompt: { type: string, minLength: 1, maxLength: 10000 }
         outputSummary: { type: string, minLength: 1, maxLength: 10000 }
-        humanIntervention: { type: string, maxLength: 10000, description: Boşsa "pasif devretme" uyarısı döner }
+        humanIntervention: { type: string, maxLength: 10000, description: Boşsa PASSIVE_DELEGATION uyarısı döner }
         verificationEvidence: { type: string, maxLength: 10000 }
         acknowledgeSecretWarning: { type: boolean, default: false, description: FR-16 uyarısını kullanıcı onayladıysa true }
+      if:
+        properties: { tool: { const: other } }
+        required: [tool]
+      then:
+        required: [toolOther]
     AiRecordPatch:
       type: object
+      additionalProperties: false
       minProperties: 1
       properties:
-        purpose: { type: string, maxLength: 10000 }
-        prompt: { type: string, maxLength: 10000 }
-        outputSummary: { type: string, maxLength: 10000 }
+        tool: { $ref: '#/components/schemas/AiTool' }
+        toolOther: { type: string, minLength: 1, maxLength: 100 }
+        purpose: { type: string, minLength: 1, maxLength: 10000 }
+        prompt: { type: string, minLength: 1, maxLength: 10000 }
+        outputSummary: { type: string, minLength: 1, maxLength: 10000 }
         humanIntervention: { type: string, maxLength: 10000 }
         verificationEvidence: { type: string, maxLength: 10000 }
         acknowledgeSecretWarning: { type: boolean }
+      if:
+        properties: { tool: { const: other } }
+        required: [tool]
+      then:
+        required: [toolOther]
     ScoreInput:
       type: object
+      additionalProperties: false
       required: [d, i, r, dReason, iReason, rReason]
       properties:
         d: { type: integer, minimum: 1, maximum: 5 }
@@ -327,34 +767,103 @@ components:
         rReason: { type: string, minLength: 1, maxLength: 2000 }
     ReviewInput:
       type: object
+      additionalProperties: false
       required: [decision]
       properties:
         decision: { type: string, enum: [approve, request_changes] }
-        comment: { type: string, maxLength: 2000, description: request_changes için zorunlu }
+        comment: { type: string, minLength: 1, maxLength: 2000, description: request_changes için zorunlu }
+      if:
+        properties: { decision: { const: request_changes } }
+        required: [decision]
+      then:
+        required: [comment]
+    RecordStatus:
+      type: string
+      enum: [draft, pending_review, approved, changes_requested]
+    Score:
+      type: object
+      required: [d, i, r, dReason, iReason, rReason, dirPercent, band, vetoed]
+      properties:
+        d: { type: integer, minimum: 1, maximum: 5 }
+        i: { type: integer, minimum: 1, maximum: 5 }
+        r: { type: integer, minimum: 1, maximum: 5 }
+        dReason: { type: string }
+        iReason: { type: string }
+        rReason: { type: string }
+        dirPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: >
+            DIR V2 (R-20): Math.floor((d*i*r*8)/10), aşağı yuvarlanmış tam sayı (ör. (1,1,1) → 0,
+            (2,1,2) → 3, (4,4,4) → 51, (5,4,5) → 80); veto ise 0
+        band:
+          type: string
+          enum: ['0-10', '11-35', '36-60', '61-100']
+          description: >
+            dirPercent'in DIR V2 bandı (FR-08, R-20); veto ise '0-10'. Arayüz etiketi: 0-10 Bant 1 Pasif
+            devretme, 11-35 Bant 2 Sınırlı katılım, 36-60 Bant 3 Etkin ve dengeli, 61-100 Bant 4 Üst düzey sorumluluk
+        vetoed: { type: boolean, description: Yüksek risk vetosu (R < 4) veya gizlilik vetosu (FR-16) }
     AiRecord:
       type: object
-      required: [id, taskId, ownerId, status, tool, createdAt]
+      required: [id, taskId, ownerId, status, tool, score, warnings, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         taskId: { type: string, format: uuid }
         ownerId: { type: string, format: uuid }
-        status: { type: string, enum: [draft, pending_review, approved, changes_requested] }
-        tool: { type: string }
+        ownerName: { type: string }
+        status: { $ref: '#/components/schemas/RecordStatus' }
+        tool: { $ref: '#/components/schemas/AiTool' }
+        toolOther: { type: string }
         purpose: { type: string }
         prompt: { type: string }
         outputSummary: { type: string }
         humanIntervention: { type: string }
         verificationEvidence: { type: string }
         score:
-          type: [object, 'null']
-          properties:
-            d: { type: integer }
-            i: { type: integer }
-            r: { type: integer }
-            dirPercent: { type: [number, 'null'], description: '(d*i*r*8)/10; veto ise 0' }
-            vetoed: { type: boolean }
+          oneOf:
+            - { $ref: '#/components/schemas/Score' }
+            - { type: 'null' }
+        reviewerId: { type: [string, 'null'], format: uuid, description: Son onaylayan veya düzeltme isteyen üye }
+        reviewComment: { type: [string, 'null'], description: Son düzeltme isteğinin açıklaması }
         warnings:
           type: array
-          items: { type: string, enum: [PASSIVE_DELEGATION, SECRET_PATTERN, VETO_LOW_REVIEW] }
+          items: { type: string, enum: [PASSIVE_DELEGATION, SECRET_PATTERN, VETO_LOW_REVIEW, VETO_PRIVACY, APPROVAL_RESET] }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    HistoryEntry:
+      type: object
+      required: [id, actorId, action, createdAt]
+      description: Denetim kaydı (FR-14, T5). IP adresi tutulmaz (NFR-07).
+      properties:
+        id: { type: string, format: uuid }
+        actorId: { type: string, format: uuid }
+        actorName: { type: string }
+        action: { type: string, enum: [created, updated, scored, submitted, approved, changes_requested, approval_reset] }
+        changes:
+          type: object
+          description: Değişen alan adı → { from, to }
+          additionalProperties:
+            type: object
+            properties:
+              from: {}
+              to: {}
+        createdAt: { type: string, format: date-time }
+
+    MemberContribution:
+      type: object
+      required: [userId, name, taskCount, recordCount, averageDirPercent]
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        taskCount: { type: integer, minimum: 0 }
+        recordCount: { type: integer, minimum: 0 }
+        averageDirPercent: { type: [number, 'null'], description: 'Ortalamaya yalnız onaylı (approved) ve puanlı kayıtlar girer; veto 0 olarak girer; bir ondalığa yuvarlanır. Böyle kayıt yoksa null.' }
+    DeclarationSummary:
+      type: object
+      required: [approved, pending, unreviewedIncluded, noAiTasks]
+      properties:
+        approved: { type: integer, minimum: 0, description: Beyana girecek onaylı kayıt }
+        pending: { type: integer, minimum: 0, description: Beyana girmeyecek bekleyen/taslak/düzeltme bekleyen kayıt }
+        unreviewedIncluded: { type: integer, minimum: 0, description: R-08 istisnasıyla "onaysız" etiketle girecek kayıt }
+        noAiTasks: { type: integer, minimum: 0, description: '"uygulanmaz" olarak listelenecek görev' }

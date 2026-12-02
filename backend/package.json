@@ -1,0 +1,54 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run --passWithNoTests",
+    "test:coverage": "vitest run --coverage",
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "prisma:emit": "prisma contract emit",
+    "prisma:migration:plan": "prisma migration plan",
+    "prisma:migrate": "prisma db migrate",
+    "db:seed": "tsx prisma/seed.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@prisma/orm-postgres": "^8.0.0-rc.25",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-openapi-validator": "^5.6.2",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "isomorphic-dompurify": "^4.9.0",
+    "jsonwebtoken": "^9.0.3",
+    "marked": "^18.4.0",
+    "pg": "^8.23.1",
+    "puppeteer": "^26.0.0"
+  },
+  "devDependencies": {
+    "@prisma/cli-engine": "^0.10.4",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^26.6.7",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "@vitest/coverage-v8": "^5.1.1",
+    "prisma": "^8.0.0-rc.35",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "tar": "^8.0.5"
+  }
+}

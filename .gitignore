@@ -29,3 +29,6 @@ Thumbs.db
 
 # Claude Code yerel ayarları
 .claude/settings.local.json
+
+# Prisma: yerel veritabanının hangi migrasyonda olduğunu tutar, kişiye özeldir
+backend/migrations/*/refs/

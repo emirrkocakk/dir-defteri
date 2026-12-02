@@ -1,0 +1,64 @@
+# Tek komutla kurulum (NFR-06): `docker compose up --build` → http://localhost:3000
+# .env dosyası isteğe bağlıdır; yoksa aşağıdaki varsayılanlar (.env.example ile aynı) kullanılır.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dir_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dir_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-dir_db}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-dir_user} -d ${POSTGRES_DB:-dir_db}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Uygulama: backend API (/api) + derlenmiş frontend aynı adreste. İmaj kökteki Dockerfile'dır;
+  # staging (Render) de aynı imajı kullanır.
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-dir_user}:${POSTGRES_PASSWORD:-dir_pass}@db:5432/${POSTGRES_DB:-dir_db}?schema=public
+      # Yerelde http üzerinden çalışılır; üretim ayarları (Secure çerez, örnek anahtar yasağı) staging'de.
+      NODE_ENV: ${NODE_ENV:-development}
+      JWT_SECRET: ${JWT_SECRET:-degistir-en-az-32-karakterlik-guclu-anahtar}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  # Entegrasyon testleri için ayrı veritabanı; `docker compose up` ile açılmaz.
+  # Açmak için: docker compose up -d test-db
+  test-db:
+    image: postgres:16-alpine
+    profiles: ["test"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dir_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dir_pass}
+      POSTGRES_DB: dir_test_db
+    ports:
+      - "127.0.0.1:5433:5432"
+
+volumes:
+  pgdata:

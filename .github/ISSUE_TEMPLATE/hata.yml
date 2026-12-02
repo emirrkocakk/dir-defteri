@@ -1,0 +1,48 @@
+name: Hata
+description: Beklenmeyen davranış bildirimi
+title: "[FR-xx] Hata: "
+labels: ["tip:hata"]
+body:
+  - type: input
+    id: gereksinim
+    attributes:
+      label: İlgili gereksinim / test case
+      placeholder: FR-08, TC-12
+    validations:
+      required: true
+  - type: dropdown
+    id: onem
+    attributes:
+      label: Önem
+      description: "Kritik: veri kaybı, güvenlik açığı, yanlış DIR puanı (48 saatte düzeltilir). Yüksek: aynı sprintte."
+      options: [Kritik, Yüksek, Orta, Düşük]
+    validations:
+      required: true
+  - type: textarea
+    id: adimlar
+    attributes:
+      label: Tekrar üretme adımları
+    validations:
+      required: true
+  - type: textarea
+    id: beklenen
+    attributes:
+      label: Beklenen / gerçekleşen
+    validations:
+      required: true
+  - type: textarea
+    id: kabul
+    attributes:
+      label: Kabul kriteri
+      description: Düzeltme bir regresyon testiyle gelir
+      value: |
+        - [ ] Hatayı yakalayan regresyon testi eklendi
+        - [ ]
+    validations:
+      required: true
+  - type: input
+    id: sure
+    attributes:
+      label: Tahmini süre (saat)
+    validations:
+      required: true
