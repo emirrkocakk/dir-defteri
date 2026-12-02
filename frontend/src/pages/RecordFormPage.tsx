@@ -54,6 +54,51 @@ function PasifDevretmeSorusu({
   )
 }
 
+const ALAN_ADI: Record<string, string> = {
+  purpose: 'Amaç',
+  prompt: 'İstem',
+  outputSummary: 'Çıktı özeti',
+  humanIntervention: 'Müdahale',
+  verificationEvidence: 'Doğrulama',
+}
+
+/**
+ * FR-16 / TC-17: sunucu metinde gizli anahtar kalıbı bulursa kayıt yapılmaz; kullanıcı uyarıyı
+ * onaylarsa kayıt yapılır ama gizlilik vetosu uygulanır (D = 1, skor 0 — R-20).
+ */
+function GizliAnahtarUyarisi({
+  alanlar,
+  onaylandi,
+  onDegis,
+}: {
+  alanlar: string[]
+  onaylandi: boolean
+  onDegis: (v: boolean) => void
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col gap-3 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900"
+    >
+      <p className="font-semibold">Metinde gizli anahtar olabilecek bir değer bulundu.</p>
+      <p>
+        Bulunan alanlar: {alanlar.map((a) => ALAN_ADI[a] ?? a).join(', ')}. Şifre, API anahtarı ya
+        da kişisel veriyi YZ'ye vermek gizlilik ihlalidir. En iyisi değeri silmek. Yine de
+        kaydedersen bu kayıtta gizlilik vetosu uygulanır: D = 1 sayılır, DIR skoru 0 olur.
+      </p>
+      <label className="inline-flex items-start gap-2 font-medium">
+        <input
+          type="checkbox"
+          checked={onaylandi}
+          onChange={(e) => onDegis(e.target.checked)}
+          className="mt-0.5 size-4 accent-red-600"
+        />
+        Uyarıyı okudum, yine de kaydet
+      </label>
+    </div>
+  )
+}
+
 export function RecordFormPage() {
   const { taskId = '' } = useParams()
   const [gorev, setGorev] = useState<Task>()
@@ -62,6 +107,9 @@ export function RecordFormPage() {
   const [hatalar, setHatalar] = useState<Hatalar<AiRecordInput>>({})
   const [genelHata, setGenelHata] = useState<string>()
   const [pasifSor, setPasifSor] = useState(false)
+  // Pasif devretme bir kez onaylandıysa, gizli anahtar onayından sonra tekrar sorulmaz.
+  const [pasifOnaylandi, setPasifOnaylandi] = useState(false)
+  const [gizliAlanlar, setGizliAlanlar] = useState<string[]>([])
   const [gonderiliyor, setGonderiliyor] = useState(false)
   const navigate = useNavigate()
 
@@ -90,6 +138,10 @@ export function RecordFormPage() {
       // Kayıt taslak olarak oluştu; puanlama sayfasına geçilir ("Kaydet ve puanla").
       if (data) return navigate(`/kayitlar/${data.id}/puanla`)
       setHatalar(alanHatalari(error))
+      if (error?.code === 'SECRET_PATTERN_DETECTED') {
+        // Açıklamayı uyarı kutusu verir; genel hata ayrıca gösterilmez.
+        return setGizliAlanlar((error.details ?? []).map((d) => d.field))
+      }
       setGenelHata(hataMesaji(error))
     } catch (e) {
       setGenelHata(hataMesaji(e))
@@ -104,7 +156,7 @@ export function RecordFormPage() {
     const h = kayitFormuDogrula(form)
     setHatalar(h)
     if (hataVarMi(h)) return
-    if (pasifDevretmeMi(form)) return setPasifSor(true)
+    if (pasifDevretmeMi(form) && !pasifOnaylandi) return setPasifSor(true)
     void kaydet()
   }
 
@@ -158,10 +210,20 @@ export function RecordFormPage() {
           placeholder="Testleri kendim çalıştırdım, 7 ve 8 karakteri elle denedim"
           {...metin('verificationEvidence')}
         />
+        {gizliAlanlar.length > 0 && (
+          <GizliAnahtarUyarisi
+            alanlar={gizliAlanlar}
+            onaylandi={!!form.acknowledgeSecretWarning}
+            onDegis={(v) => setForm({ ...form, acknowledgeSecretWarning: v })}
+          />
+        )}
         {pasifSor && pasifDevretmeMi(form) && (
           <PasifDevretmeSorusu
             onGeri={() => setPasifSor(false)}
-            onDevam={() => void kaydet()}
+            onDevam={() => {
+              setPasifOnaylandi(true)
+              void kaydet()
+            }}
             gonderiliyor={gonderiliyor}
           />
         )}

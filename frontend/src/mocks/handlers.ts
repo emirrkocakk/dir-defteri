@@ -217,7 +217,17 @@ export const handlers = [
     const g = (await request.json()) as AiRecordInput
     const detay = yzKaydiHatalari(g)
     if (detay.length) return hata(422, 'VALIDATION_ERROR', 'Doğrulama hatası', detay)
-    const kayit = yeniKayit(g, gorev.id, k)
+    // FR-16 / TC-17: gizli anahtar kalıbı varsa, uyarı onaylanmadan kayıt oluşmaz.
+    const gizliAlanlar = gizliAnahtarAlanlari(g)
+    if (gizliAlanlar.length && !g.acknowledgeSecretWarning) {
+      return hata(
+        422,
+        'SECRET_PATTERN_DETECTED',
+        'Gizli anahtar kalıbı',
+        gizliAlanlar.map((field) => ({ field, message: 'Gizli anahtar kalıbı bulundu.' })),
+      )
+    }
+    const kayit = yeniKayit(g, gorev.id, k, gizliAlanlar.length > 0)
     db.get().kayitlar.push(kayit)
     db.kaydet()
     return HttpResponse.json(kayit, { status: 201 })
@@ -399,8 +409,37 @@ function yzKaydiHatalari(g: AiRecordInput): NonNullable<ApiError['details']> {
   return d
 }
 
-function yeniKayit(g: AiRecordInput, taskId: string, sahip: { id: string; name: string }) {
+// Backend'deki kalıplarla aynı (backend/src/records/recordService.ts → SECRET_PATTERNS).
+const GIZLI_ANAHTAR_KALIPLARI = [
+  /\bsk-[A-Za-z0-9_-]{8,}\b/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/,
+  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
+]
+
+function gizliAnahtarAlanlari(g: AiRecordInput): string[] {
+  const alanlar = [
+    'purpose',
+    'prompt',
+    'outputSummary',
+    'humanIntervention',
+    'verificationEvidence',
+  ] as const
+  return alanlar.filter((a) => GIZLI_ANAHTAR_KALIPLARI.some((k) => k.test(g[a] ?? '')))
+}
+
+function yeniKayit(
+  g: AiRecordInput,
+  taskId: string,
+  sahip: { id: string; name: string },
+  gizliAnahtar: boolean,
+) {
   const simdi = new Date().toISOString()
+  const uyarilar: AiRecord['warnings'] = []
+  // Müdahale boşsa kayda izin verilir ama pasif devretme uyarısı döner (UC-03).
+  if (!g.humanIntervention?.trim()) uyarilar.push('PASSIVE_DELEGATION')
+  // Onaylanarak kaydedilen gizli anahtar: puanlamada gizlilik vetosu (FR-16, R-20).
+  if (gizliAnahtar) uyarilar.push('SECRET_PATTERN')
   const kayit: AiRecord = {
     ...g,
     id: crypto.randomUUID(),
@@ -411,8 +450,7 @@ function yeniKayit(g: AiRecordInput, taskId: string, sahip: { id: string; name: 
     score: null,
     reviewerId: null,
     reviewComment: null,
-    // Müdahale boşsa kayda izin verilir ama pasif devretme uyarısı döner (UC-03).
-    warnings: g.humanIntervention?.trim() ? [] : ['PASSIVE_DELEGATION'],
+    warnings: uyarilar,
     createdAt: simdi,
     updatedAt: simdi,
   }

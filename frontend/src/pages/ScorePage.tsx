@@ -76,6 +76,12 @@ function KayitOzeti({ kayit }: { kayit: AiRecord }) {
       {kayit.warnings.includes('PASSIVE_DELEGATION') && (
         <p className="text-amber-800">Bu kayıt pasif devretme olarak işaretlendi.</p>
       )}
+      {kayit.warnings.includes('SECRET_PATTERN') && (
+        <p className="text-red-700">
+          Bu kayıt gizli anahtar uyarısı onaylanarak kaydedildi: puanlamada gizlilik vetosu
+          uygulanır (D = 1, skor 0).
+        </p>
+      )}
       {kayit.status === 'changes_requested' && kayit.reviewComment && (
         <p className="text-red-800">Düzeltme isteği: {kayit.reviewComment}</p>
       )}
