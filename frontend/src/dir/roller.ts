@@ -4,5 +4,5 @@ import type { TeamSummary } from '../api/client'
 export const ROL: Record<TeamSummary['myRole'], string> = {
   lead: 'Lider',
   member: 'Üye',
-  evaluator: 'Değerlendirici',
+  evaluator: 'Öğretim üyesi',
 }
