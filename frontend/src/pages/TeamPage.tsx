@@ -6,6 +6,7 @@ import { useAuth } from '../auth/useAuth'
 import { DavetKutusu } from '../components/DavetKutusu'
 import { EkipGorevleri } from '../components/EkipGorevleri'
 import { KonumCubugu } from '../components/KonumCubugu'
+import { SaltOkunurNotu } from '../components/SaltOkunurNotu'
 import { Uyari, Yukleniyor } from '../components/ui'
 import { ROL } from '../dir/roller'
 
@@ -124,6 +125,7 @@ export function TeamPage() {
         </div>
       </div>
       <Bildirim />
+      {benimRolum === 'evaluator' && <SaltOkunurNotu />}
       <EksikUyarisi ekip={ekip} />
       <section aria-labelledby="uyeler-baslik" className="flex flex-col gap-3">
         <h2 id="uyeler-baslik" className="text-lg font-semibold text-slate-900">

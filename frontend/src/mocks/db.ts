@@ -62,6 +62,14 @@ export const EKIP_ARKADASI = {
   parola: 'Parola123',
 } satisfies MockKullanici
 
+/** Demo ekibinde salt-okunur değerlendirici (UC-08, FR-13); ör. dersin asistanı. */
+export const DEGERLENDIRICI = {
+  id: '0b6f1c2e-6a0e-4d5e-9c11-2f3b4a5d6e03',
+  name: 'Selin Aksoy',
+  email: 'selin.aksoy@ornek.edu.tr',
+  parola: 'Parola123',
+} satisfies MockKullanici
+
 /** Demo ekibinin fazı; görevler ekip sayfasında bu başlık altında gruplanır. */
 export const DEMO_FAZ = {
   id: DEMO_GOREV.phaseId,
@@ -140,7 +148,7 @@ const kopya = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 
 function baslangic(): MockDurum {
   return {
-    kullanicilar: [{ ...DEMO_KULLANICI }, { ...EKIP_ARKADASI }],
+    kullanicilar: [{ ...DEMO_KULLANICI }, { ...EKIP_ARKADASI }, { ...DEGERLENDIRICI }],
     ekipler: {
       [DEMO_KULLANICI.id]: [
         {
@@ -167,6 +175,15 @@ function baslangic(): MockDurum {
           myRole: 'member',
         },
       ],
+      [DEGERLENDIRICI.id]: [
+        {
+          id: KALITE_EKIBI,
+          name: 'Kalite Kaşifleri',
+          course: 'Yazılım Kalite Standartları',
+          term: '2026 Güz',
+          myRole: 'evaluator',
+        },
+      ],
     },
     fazlar: [kopya(DEMO_FAZ)],
     gorevler: [kopya(DEMO_GOREV), kopya(ARKADAS_GOREVI), kopya(YZSIZ_GOREV)],
@@ -180,7 +197,7 @@ function baslangic(): MockDurum {
 // Tarayıcıdaki mock modunda sayfa yenilense de sahte oturum kaybolmasın diye durum
 // sessionStorage'da tutulur. Bu yalnız MSW'nin kendi sahte veritabanıdır; uygulama kodu
 // hiçbir oturum bilgisini tarayıcı depolamasına yazmaz.
-const ANAHTAR = 'dir-defteri-mock-db-v6'
+const ANAHTAR = 'dir-defteri-mock-db-v7'
 const kalici = import.meta.env.MODE === 'mock' && typeof sessionStorage !== 'undefined'
 
 function yukle(): MockDurum {

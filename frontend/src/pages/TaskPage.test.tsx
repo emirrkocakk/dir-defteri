@@ -64,8 +64,11 @@ describe('Görev sayfası', () => {
     expect(liste).toHaveTextContent(EKIP_ARKADASI.name)
     expect(liste).toHaveTextContent('Onay bekliyor')
     expect(liste).toHaveTextContent('51 · Bant 3 · Etkin ve dengeli')
-    // Başkasının kaydı puanlama sayfasına bağlanmaz.
-    expect(within(liste).queryByRole('link')).not.toBeInTheDocument()
+    // Başkasının kaydı puanlamaya değil, salt-okunur ayrıntıya bağlanır (FR-13).
+    expect(within(liste).getByRole('link')).toHaveAttribute(
+      'href',
+      `/kayitlar/${BEKLEYEN_KAYIT.id}`,
+    )
   })
 
   it('kendi kaydı puanlama sayfasına gider', async () => {

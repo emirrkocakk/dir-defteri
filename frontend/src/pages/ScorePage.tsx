@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import { api, type AiRecord, type ScoreInput, type Task } from '../api/client'
 import { alanHatalari, hataMesaji } from '../api/errors'
+import { useAuth } from '../auth/useAuth'
 import { GorevBasligi } from '../components/GorevBasligi'
+import { SonucKarti } from '../components/SonucKarti'
 import { Dugme, MetinAlani, Uyari, Yukleniyor } from '../components/ui'
-import { BANTLAR, VETO_MESAJI } from '../dir/bantlar'
 import { DURUMLAR, gonderilebilirMi } from '../dir/durumlar'
 import { BOYUTLAR, type BoyutBilgisi } from '../dir/seviyeler'
 
@@ -134,35 +135,6 @@ function OnayaGonder({
   )
 }
 
-/** Karar 2B: veto uyarısı skor kartının içinde gösterilir. */
-function SonucKarti({ kayit }: { kayit: AiRecord }) {
-  if (!kayit.score) return null
-  const bant = BANTLAR[kayit.score.band]
-  const veto = kayit.warnings.find(
-    (w): w is 'VETO_LOW_REVIEW' | 'VETO_PRIVACY' => w === 'VETO_LOW_REVIEW' || w === 'VETO_PRIVACY',
-  )
-  return (
-    <section
-      aria-label="DIR skoru"
-      className={`flex flex-col gap-2 rounded-xl border p-4 ${bant.kutu}`}
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-medium">DIR skoru</p>
-        <p className="text-sm font-semibold">{bant.ad}</p>
-      </div>
-      <p className="text-3xl font-semibold">{kayit.score.dirPercent}</p>
-      <p className="text-xs">
-        D {kayit.score.d} · I {kayit.score.i} · R {kayit.score.r}
-      </p>
-      {veto && (
-        <p role="alert" className="rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">
-          {VETO_MESAJI[veto]}
-        </p>
-      )}
-    </section>
-  )
-}
-
 function puanFormuDogrula(puanlar: Partial<Puanlar>, gerekceler: Gerekceler) {
   const h: Record<string, string> = {}
   for (const b of BOYUTLAR) {
@@ -177,6 +149,7 @@ function puanFormuDogrula(puanlar: Partial<Puanlar>, gerekceler: Gerekceler) {
 export function ScorePage() {
   const { recordId = '' } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [kayit, setKayit] = useState<AiRecord>()
   const [gorev, setGorev] = useState<Task>()
   const [yuklemeHatasi, setYuklemeHatasi] = useState<string>()
@@ -236,6 +209,8 @@ export function ScorePage() {
 
   if (yuklemeHatasi) return <Uyari>{yuklemeHatasi}</Uyari>
   if (!kayit || !gorev) return <Yukleniyor />
+  // Yalnız sahibi puanlar; başkası (ör. değerlendirici) salt-okunur ayrıntıya yönlendirilir.
+  if (kayit.ownerId !== user?.id) return <Navigate to={`/kayitlar/${kayit.id}`} replace />
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">

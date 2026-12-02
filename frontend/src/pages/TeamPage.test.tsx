@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { db, DEMO_GOREV, DEMO_KULLANICI, EKIP_ARKADASI } from '../mocks/db'
+import { db, DEGERLENDIRICI, DEMO_GOREV, DEMO_KULLANICI, EKIP_ARKADASI } from '../mocks/db'
 import { uygulamayiAc } from '../test/render'
 
 // UC-01 / UC-02: ekip sayfası (3a) — ana sayfadan açılır, üyeler, eksik ekip uyarısı, onay kuyruğu
@@ -17,13 +17,14 @@ describe('Ekip sayfası', () => {
     expect(await screen.findByRole('heading', { name: 'Kalite Kaşifleri' })).toBeInTheDocument()
   })
 
-  it('üyeleri lider önce gösterir ve kendini "(sen)" diye işaretler', async () => {
+  it('üyeleri lider önce, değerlendirici sonda gösterir; kendini "(sen)" diye işaretler', async () => {
     uygulamayiAc(`/ekipler/${EKIP}`)
     const liste = await screen.findByRole('list', { name: 'Ekip üyeleri' })
     const uyeler = within(liste).getAllByRole('listitem')
-    expect(uyeler).toHaveLength(2)
+    expect(uyeler).toHaveLength(3)
     expect(uyeler[0]).toHaveTextContent(`${DEMO_KULLANICI.name} (sen)· Lider`)
     expect(uyeler[1]).toHaveTextContent(EKIP_ARKADASI.name)
+    expect(uyeler[2]).toHaveTextContent(`${DEGERLENDIRICI.name}· Değerlendirici`)
   })
 
   it('üye sayısı en azın altındaysa "ekip eksik" uyarısı gösterir', async () => {
