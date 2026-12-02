@@ -22,9 +22,12 @@ Testler: `backend/src/teams/invite.test.ts` (birim + entegrasyon, `validateRespo
 | TC-30 | R-16 | Birim (sınır değer) | Üye 6/7, üye 7/7, değerlendirici 7/7 | Sığar, dolu, sığar |
 | TC-31 | UC-01 | Entegrasyon | Zaten üye olan lider kendi davetini kabul eder | 409 `ALREADY_MEMBER`; davet harcanmaz, başka kişi kullanabilir |
 | TC-32 | UC-01 | Entegrasyon | Bilinmeyen token; oturumsuz istek | 404 `NOT_FOUND`; 401 |
-| TC-33 | FR-02 | Entegrasyon | Aynı bağlantıyla eşzamanlı iki katılım | Biri 200, diğeri 410 |
+| TC-33 | FR-02 | Entegrasyon (eşzamanlılık) | Aynı bağlantıyla iki ayrı bağlantıdan eşzamanlı iki katılım | Biri katılır, diğeri 410 `INVITE_EXPIRED` |
+| TC-33b | UC-01 | Entegrasyon (eşzamanlılık) | Aynı kullanıcı aynı ekibin iki farklı davetini eşzamanlı kabul eder | Biri katılır, diğeri 409 `ALREADY_MEMBER` (500 değil) |
 
-**Bilinen sınır (TC-33):** Test davranışı doğrular ama satır kilidini kanıtlamaz; `forUpdate` geçici
-kaldırıldığında da geçti (istekler yerelde fiilen sıralı işleniyor). Kilit kodda tutulur.
+**Eşzamanlılık testleri (TC-33, TC-33b):** HTTP üzerinden gönderilen istekler yerelde fiilen sıraya
+girdiği için yarışı göstermiyordu. Bu iki test servisi iki ayrı veritabanı bağlantısıyla aynı anda
+çalıştırır. Mutasyon kontrolü: davet satırı kilidi kaldırılınca TC-33, üyelik kontrolü ekip kilidinden
+önceye alınınca TC-33b kırılıyor (3/3 deneme).
 
 Kalan TC-18 ve TC-34–TC-35 (Değerlendirici salt okunur, pano, geçmiş) sonraki PR'larda eklenir.
