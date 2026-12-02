@@ -107,6 +107,23 @@ describe('Davetle katılma', () => {
     expect(await screen.findByRole('heading', { name: 'Ekip daveti' })).toBeInTheDocument()
   })
 
+  it('hesabı yoksa kayıt olur, girişten sonra yine davet sayfasına döner', async () => {
+    db.get().oturum = null
+    const davet = gecerliDavet()
+    const { user } = uygulamayiAc(`/davet/${davet.token}`)
+    await user.click(await screen.findByRole('link', { name: 'Kayıt olun' }))
+    await user.type(await screen.findByLabelText('Ad soyad'), 'Can Demir')
+    await user.type(screen.getByLabelText('E-posta'), 'can.demir@ornek.edu.tr')
+    await user.type(screen.getByLabelText('Parola'), 'Parola123')
+    await user.click(screen.getByRole('button', { name: 'Hesap oluştur' }))
+
+    await screen.findByText('Hesabınız oluşturuldu. Şimdi giriş yapabilirsiniz.')
+    await user.type(screen.getByLabelText('Parola'), 'Parola123')
+    await user.click(screen.getByRole('button', { name: 'Giriş yap' }))
+    await user.click(await screen.findByRole('button', { name: 'Ekibe katıl' }))
+    expect(await screen.findByText('Kalite Kaşifleri ekibine katıldın.')).toBeInTheDocument()
+  })
+
   it('süresi dolmuş bağlantıda Türkçe hata gösterir (TC-03)', async () => {
     yeniKullaniciyiEkle()
     const { user } = uygulamayiAc(`/davet/${SURESI_DOLMUS_DAVET.token}`)

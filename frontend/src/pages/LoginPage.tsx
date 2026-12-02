@@ -76,7 +76,11 @@ export function LoginPage() {
       </form>
       <p className="mt-6 text-center text-sm text-slate-600">
         Hesabınız yok mu?{' '}
-        <Link to="/kayit" className="font-semibold text-marka-600 hover:underline">
+        <Link
+          to="/kayit"
+          state={{ from: durum.from }}
+          className="font-semibold text-marka-600 hover:underline"
+        >
           Kayıt olun
         </Link>
       </p>
