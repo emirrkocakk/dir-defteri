@@ -310,7 +310,81 @@ export const handlers = [
     db.kaydet()
     return HttpResponse.json(kayit)
   }),
+
+  http.get(`${API}/teams/:teamId/declaration/summary`, async ({ params, request }) => {
+    await delay()
+    const sonuc = beyanVerisi(String(params.teamId), request)
+    return sonuc instanceof Response ? sonuc : HttpResponse.json(sonuc.sayim)
+  }),
+
+  http.get(`${API}/teams/:teamId/declaration`, async ({ params, request }) => {
+    await delay()
+    const sonuc = beyanVerisi(String(params.teamId), request)
+    if (sonuc instanceof Response) return sonuc
+    if (new URL(request.url).searchParams.get('format') === 'pdf') {
+      return hata(422, 'VALIDATION_ERROR', 'PDF dışa aktarma henüz etkin değil')
+    }
+    return new HttpResponse(beyanMarkdown(sonuc), {
+      headers: {
+        'Content-Type': 'text/markdown; charset=utf-8',
+        'Content-Disposition': `attachment; filename="dir-beyani-faz-${sonuc.faz.number}.md"`,
+        'X-Pending-Records': String(sonuc.sayim.pending),
+      },
+    })
+  }),
 ]
+
+type BeyanSayimi = {
+  approved: number
+  pending: number
+  unreviewedIncluded: number
+  noAiTasks: number
+}
+
+/**
+ * UC-06: üye değilse 404, lider değilse 403 (backend declarationService ile aynı). Onaylı kayıt
+ * beyana girer; kayıt sahibi dışında onaylayabilecek lider/üye yoksa bekleyen kayıt "onaysız"
+ * girer (R-08); geri kalanı beyana girmeyen bekleyen kayıttır.
+ */
+function beyanVerisi(ekipId: string, request: Request) {
+  const k = oturumdakiKullanici()
+  if (!k) return oturumYok()
+  const ekip = ekipAyrintisi(k.id, ekipId)
+  if (!ekip) return bulunamadi()
+  if (!ekip.members.some((m) => m.userId === k.id && m.role === 'lead')) {
+    return hata(403, 'FORBIDDEN', 'Yalnızca ekip lideri DIR beyanı dışa aktarabilir')
+  }
+  const fazId = new URL(request.url).searchParams.get('phaseId')
+  const faz = db.get().fazlar.find((f) => f.id === fazId && f.teamId === ekipId)
+  if (!faz) return bulunamadi()
+  const gorevler = db.get().gorevler.filter((g) => g.phaseId === faz.id)
+  const kayitlar = db.get().kayitlar.filter((r) => gorevler.some((g) => g.id === r.taskId))
+  const onaylayabilir = (sahip: string) =>
+    ekip.members.some((m) => m.userId !== sahip && m.role !== 'evaluator')
+  const sayim: BeyanSayimi = { approved: 0, pending: 0, unreviewedIncluded: 0, noAiTasks: 0 }
+  sayim.noAiTasks = gorevler.filter((g) => g.noAiUsed).length
+  for (const r of kayitlar) {
+    if (r.status === 'approved') sayim.approved++
+    else if (r.status === 'pending_review' && !onaylayabilir(r.ownerId)) sayim.unreviewedIncluded++
+    else sayim.pending++
+  }
+  return { ekip, faz, gorevler, kayitlar, sayim }
+}
+
+function beyanMarkdown({ ekip, faz, sayim }: Exclude<ReturnType<typeof beyanVerisi>, Response>) {
+  return [
+    `# DIR Beyanı — ${ekip.name}`,
+    '',
+    `**Faz ${faz.number}:** ${faz.name}`,
+    '',
+    `- **Onaylı kayıt:** ${sayim.approved}`,
+    `- **Onaysız (R-08 istisnası) kayıt:** ${sayim.unreviewedIncluded}`,
+    `- **Beyana girmeyen bekleyen kayıt:** ${sayim.pending}`,
+    `- **YZ kullanılmayan görev:** ${sayim.noAiTasks}`,
+    '',
+    '_Sahte API ile üretilmiş örnek beyan._',
+  ].join('\n')
+}
 
 /** İncelemeye engel durum varsa kontrattaki hata yanıtı (TC-13: kendi kaydı → 403). */
 function incelemeEngeli(kullaniciId: string, kayit: AiRecord, g: ReviewInput) {

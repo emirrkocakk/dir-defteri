@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router'
 import { AppLayout } from './components/AppLayout'
 import { GuestOnly, RequireAuth } from './components/RouteGuards'
+import { DeclarationExportPage } from './pages/DeclarationExportPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -26,6 +27,7 @@ export function App() {
           <Route path="/kayitlar/:recordId/puanla" element={<ScorePage />} />
           <Route path="/ekipler/:teamId" element={<TeamPage />} />
           <Route path="/ekipler/:teamId/onay" element={<ReviewQueuePage />} />
+          <Route path="/ekipler/:teamId/beyan" element={<DeclarationExportPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

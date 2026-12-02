@@ -13,6 +13,9 @@ import { ROL } from '../dir/roller'
 
 type Uye = Team['members'][number]
 
+const BAGLANTI_DUGMESI =
+  'inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50'
+
 /** Lider önce, sonra üyeler, en sonda değerlendirici; aynı rolde ada göre. */
 const ROL_SIRASI: Record<Uye['role'], number> = { lead: 0, member: 1, evaluator: 2 }
 
@@ -35,6 +38,32 @@ function UyeListesi({ uyeler, benimId }: { uyeler: Uye[]; benimId?: string }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Rolüne göre: lider beyanı dışa aktarır; değerlendirici dışındakiler onay kuyruğunu açar. */
+function EkipBaglantilari({
+  ekipId,
+  rol,
+  bekleyen,
+}: {
+  ekipId: string
+  rol?: Uye['role']
+  bekleyen?: number
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {rol === 'lead' && (
+        <Link to={`/ekipler/${ekipId}/beyan`} className={BAGLANTI_DUGMESI}>
+          Beyanı dışa aktar
+        </Link>
+      )}
+      {rol !== 'evaluator' && (
+        <Link to={`/ekipler/${ekipId}/onay`} className={BAGLANTI_DUGMESI}>
+          Onay kuyruğu{bekleyen !== undefined && ` (${bekleyen})`} →
+        </Link>
+      )}
+    </div>
   )
 }
 
@@ -84,14 +113,7 @@ export function TeamPage() {
             <h1 className="text-2xl font-semibold text-slate-900">{ekip.name}</h1>
             <p className="text-sm text-slate-600">{altBilgi.join(' · ')}</p>
           </div>
-          {benimRolum !== 'evaluator' && (
-            <Link
-              to={`/ekipler/${ekip.id}/onay`}
-              className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
-            >
-              Onay kuyruğu{bekleyen !== undefined && ` (${bekleyen})`} →
-            </Link>
-          )}
+          <EkipBaglantilari ekipId={ekip.id} rol={benimRolum} bekleyen={bekleyen} />
         </div>
       </div>
       <EksikUyarisi ekip={ekip} />
