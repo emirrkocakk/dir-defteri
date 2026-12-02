@@ -6,6 +6,7 @@ import type {
   ApiError,
   ErrorCode,
   LoginRequest,
+  Phase,
   RegisterRequest,
   ReviewInput,
   ScoreInput,
@@ -183,6 +184,29 @@ export const handlers = [
     if (!ekipAyrintisi(k.id, String(params.teamId))) return bulunamadi()
     const fazlar = db.get().fazlar.filter((f) => f.teamId === params.teamId)
     return HttpResponse.json([...fazlar].sort((a, b) => a.number - b.number))
+  }),
+
+  // UC-02 · FR-03: backend teamService.createPhase ile aynı kurallar.
+  http.post(`${API}/teams/:teamId/phases`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const ekip = ekipAyrintisi(k.id, String(params.teamId))
+    if (!ekip) return bulunamadi()
+    if (!ekip.members.some((m) => m.userId === k.id && m.role === 'lead')) {
+      return hata(403, 'FORBIDDEN', 'Bu işlem için ekip lideri olmalısınız.')
+    }
+    const g = (await request.json()) as Omit<Phase, 'id' | 'teamId'>
+    if (g.startDate > g.endDate) {
+      return hata(422, 'VALIDATION_ERROR', 'Faz başlangıç tarihi bitiş tarihinden sonra olamaz.')
+    }
+    if (db.get().fazlar.some((f) => f.teamId === ekip.id && f.number === g.number)) {
+      return hata(409, 'PHASE_NUMBER_TAKEN', 'Bu ekipte aynı numaralı faz zaten var.')
+    }
+    const faz: Phase = { ...g, id: crypto.randomUUID(), teamId: ekip.id }
+    db.get().fazlar.push(faz)
+    db.kaydet()
+    return HttpResponse.json(faz, { status: 201 })
   }),
 
   http.get(`${API}/teams/:teamId/tasks`, async ({ params, request }) => {

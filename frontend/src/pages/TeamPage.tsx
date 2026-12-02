@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
-import { api, type Team } from '../api/client'
+import { api, type Phase, type Team } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
 import { EkipGorevleri } from '../components/EkipGorevleri'
+import { FazPenceresi } from '../components/FazPenceresi'
 import { KonumCubugu } from '../components/KonumCubugu'
 import { SaltOkunurNotu } from '../components/SaltOkunurNotu'
 import { Uyari, Yukleniyor } from '../components/ui'
@@ -69,6 +70,63 @@ function EksikUyarisi({ ekip }: { ekip: Team }) {
   )
 }
 
+const EKLE_DUGMESI =
+  'inline-flex items-center rounded-lg bg-marka-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-marka-700'
+
+/**
+ * UC-02: faz faz görevler. Lider başlık satırından faz ekler (FR-03); eklenince liste yeniden
+ * okunur (bileşen `surum` anahtarıyla baştan kurulur) ve bildirim gösterilir.
+ */
+function GorevlerBolumu({
+  ekip,
+  benimId,
+  lider,
+}: {
+  ekip: Team
+  benimId?: string
+  lider: boolean
+}) {
+  const [acik, setAcik] = useState(false)
+  const [surum, setSurum] = useState(0)
+  const [bildirim, setBildirim] = useState<string>()
+  const fazDugmesi = useRef<HTMLButtonElement>(null)
+
+  const kapat = useCallback(() => {
+    setAcik(false)
+    fazDugmesi.current?.focus()
+  }, [])
+
+  function eklendi(faz: Phase) {
+    kapat()
+    setSurum((s) => s + 1)
+    setBildirim(`Faz ${faz.number} · ${faz.name} eklendi.`)
+  }
+
+  return (
+    <section aria-labelledby="gorevler-baslik" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="gorevler-baslik" className="text-lg font-semibold text-slate-900">
+          Görevler
+        </h2>
+        {lider && (
+          <button
+            ref={fazDugmesi}
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setAcik(true)}
+            className={EKLE_DUGMESI}
+          >
+            + Faz ekle
+          </button>
+        )}
+      </div>
+      {bildirim && <Uyari tur="basari">{bildirim}</Uyari>}
+      <EkipGorevleri key={surum} ekip={ekip} benimId={benimId} />
+      {acik && <FazPenceresi ekipId={ekip.id} onKapat={kapat} onEklendi={eklendi} />}
+    </section>
+  )
+}
+
 export function TeamPage() {
   const { teamId = '' } = useParams()
   const { user } = useAuth()
@@ -112,12 +170,7 @@ export function TeamPage() {
       {benimRolum === 'evaluator' && <SaltOkunurNotu />}
       <EksikUyarisi ekip={ekip} />
       <UyelerKarti ekip={ekip} benimId={user?.id} />
-      <section aria-labelledby="gorevler-baslik" className="flex flex-col gap-3">
-        <h2 id="gorevler-baslik" className="text-lg font-semibold text-slate-900">
-          Görevler
-        </h2>
-        <EkipGorevleri ekip={ekip} benimId={user?.id} />
-      </section>
+      <GorevlerBolumu ekip={ekip} benimId={user?.id} lider={benimRolum === 'lead'} />
     </div>
   )
 }

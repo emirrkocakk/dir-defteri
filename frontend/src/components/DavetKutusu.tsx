@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useState } from 'react'
 import { api } from '../api/client'
 import { hataMesaji } from '../api/errors'
+import { Pencere } from './Pencere'
 import { Dugme, Secim, Uyari } from './ui'
 
 // UC-01 · FR-02 / UC-08 · FR-13: lider, üye ya da öğretim üyesi (kontratta evaluator) için davet
@@ -94,53 +95,14 @@ function DavetFormu({ ekipId }: { ekipId: string }) {
   )
 }
 
-/** Ortada açılan pencere; Esc, ✕ ya da arka plana tıklama kapatır. Açılınca odak pencereye gelir. */
 export function DavetPenceresi({ ekipId, onKapat }: { ekipId: string; onKapat: () => void }) {
-  const baslikId = useId()
-  const pencere = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    pencere.current?.focus()
-    const tus = (e: KeyboardEvent) => e.key === 'Escape' && onKapat()
-    document.addEventListener('keydown', tus)
-    return () => document.removeEventListener('keydown', tus)
-  }, [onKapat])
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onKapat()}
+    <Pencere
+      baslik="Üye ekle"
+      aciklama="Bağlantı oluştur ve davet etmek istediğin kişiye kendin gönder."
+      onKapat={onKapat}
     >
-      <div
-        ref={pencere}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={baslikId}
-        tabIndex={-1}
-        className="flex w-full max-w-md flex-col gap-4 rounded-t-2xl bg-white p-5 shadow-xl outline-none sm:rounded-2xl sm:p-6"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 id={baslikId} className="text-lg font-semibold text-slate-900">
-              Üye ekle
-            </h2>
-            <p className="text-sm text-slate-600">
-              Bağlantı oluştur ve davet etmek istediğin kişiye kendin gönder.
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Kapat"
-            onClick={onKapat}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <span aria-hidden="true" className="block size-5 text-center leading-5">
-              ✕
-            </span>
-          </button>
-        </div>
-        <DavetFormu ekipId={ekipId} />
-      </div>
-    </div>
+      <DavetFormu ekipId={ekipId} />
+    </Pencere>
   )
 }
