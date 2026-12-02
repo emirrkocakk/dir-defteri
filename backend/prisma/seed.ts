@@ -89,8 +89,13 @@ const records = tasks.map((task, index) => ({
   warnings: [],
 }));
 
+/**
+ * Demo hesaplarının ortak parolası: "12345678" (README → Demo hesapları).
+ * Yalnız yerel geliştirme içindir; seed staging'de çalıştırılmaz. Bilinen parola olduğu için
+ * seed herkese açık bir ortamda çalıştırılmamalıdır.
+ */
 const seededPasswordHash =
-  "$2b$12$lye9wMgfjUxztUM.oQQSHOXQKzjJxOQJKsalnBz1dGJjxoMzlw66i";
+  "$2b$12$thuB6iMrGB9IL0ypGBPDj.oo39SEUOqij8xrY/ef2xkO6794Pm6WG";
 
 async function seedDatabase(): Promise<void> {
   try {
@@ -115,6 +120,8 @@ async function seedDatabase(): Promise<void> {
         update: {
           name: user.name,
           email: `seed.user${String(index + 1).padStart(2, "0")}@dir-defteri.example`,
+          // Seed yeniden çalışınca parola da sıfırlanır; eski parolalı veritabanları da güncellenir.
+          passwordHash: seededPasswordHash,
         },
       });
     }

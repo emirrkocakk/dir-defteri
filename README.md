@@ -146,6 +146,12 @@ Kodu değiştirirken anında yeniden yükleme için uygulamayı Node.js ile, yal
    dosyasındaki `DATABASE_URL` değerini kullanır; test veritabanı `TEST_DATABASE_URL` ile
    `localhost:5433` üzerinden ayrıdır.
 
+   **Demo hesapları (yalnız yerel):** `seed.user01@dir-defteri.example` … `seed.user08@dir-defteri.example`,
+   ortak parola `12345678`. Her ekipte bir lider ve üyeler vardır: 01, 04, 07 lider; 02–03, 05–06, 08
+   üye (ekip 1: 01–03, ekip 2: 04–06, ekip 3: 07–08). Onay akışını denemek için aynı ekipten iki
+   hesapla giriş yapın (kişi kendi kaydını onaylayamaz). Parola herkesçe bilindiği için seed
+   staging'de ya da herkese açık bir ortamda çalıştırılmaz.
+
 5. Backend'i başlatın: `npm --prefix backend run dev`. API `http://localhost:3000/api`
    altındadır ve her istek `openapi.yaml`'a göre doğrulanır. `.env`'deki `JWT_SECRET` en az 32
    karakter olmalıdır, aksi halde sunucu başlamaz. Frontend için ayrı terminalde
