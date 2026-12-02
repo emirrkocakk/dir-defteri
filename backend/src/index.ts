@@ -5,6 +5,7 @@ import { createApp } from "./app.js";
 import { createPrismaUserRepository } from "./auth/userRepository.js";
 import { loadConfig } from "./config.js";
 import { createPrismaTeamService } from "./teams/teamService.js";
+import { createPrismaInviteService } from "./teams/inviteService.js";
 import { createPrismaTaskService } from "./tasks/taskService.js";
 import { createPrismaAiRecordService } from "./records/recordService.js";
 import { createPrismaDeclarationService } from "./declarations/declarationService.js";
@@ -14,6 +15,7 @@ const app = createApp({
   config,
   users: createPrismaUserRepository(db),
   teams: createPrismaTeamService(db),
+  invites: createPrismaInviteService(db),
   tasks: createPrismaTaskService(db),
   records: createPrismaAiRecordService(db),
   declarations: createPrismaDeclarationService(db),

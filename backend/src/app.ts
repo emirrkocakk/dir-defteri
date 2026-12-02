@@ -10,6 +10,7 @@ import type { AppConfig } from "./config.js";
 import { errorHandler, sendError } from "./http/errors.js";
 import { createTeamRouter } from "./teams/teamRouter.js";
 import type { TeamService } from "./teams/teamService.js";
+import type { InviteService } from "./teams/inviteService.js";
 import { createTaskRouter } from "./tasks/taskRouter.js";
 import type { TaskService } from "./tasks/taskService.js";
 import { createAiRecordRouter } from "./records/recordRouter.js";
@@ -21,6 +22,8 @@ export interface AppDependencies {
   config: AppConfig;
   users: UserRepository;
   teams: TeamService;
+  /** Davet uçları (UC-01, FR-02); verilmezse uçlar bağlanmaz. */
+  invites?: InviteService;
   /** Görev uçları (UC-02); verilmezse uçlar bağlanmaz (görev kullanmayan testler). */
   tasks?: TaskService;
   /** YZ kayıtları ve DIR puanlama uçları (UC-03/04). */
@@ -50,6 +53,7 @@ export function createApp({
   config,
   users,
   teams,
+  invites,
   tasks,
   records,
   declarations,
@@ -89,7 +93,7 @@ export function createApp({
   );
 
   app.use("/api/auth", createAuthRouter({ users, ...config }));
-  app.use("/api", createTeamRouter(teams));
+  app.use("/api", createTeamRouter(teams, invites));
   if (tasks) app.use("/api", createTaskRouter(tasks));
   if (records) app.use("/api", createAiRecordRouter(records));
   if (declarations) app.use("/api", createDeclarationRouter(declarations));
