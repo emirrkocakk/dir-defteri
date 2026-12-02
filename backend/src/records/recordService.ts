@@ -1,6 +1,7 @@
 import type { Db } from "../../prisma/db.js";
 import { calculateDirScore } from "../dir.js";
 import { HttpError } from "../http/errors.js";
+import { containsSecret } from "../security/secrets.js";
 import type { TeamRole } from "../teams/teamService.js";
 
 export type AiTool = "claude" | "chatgpt" | "copilot" | "gemini" | "other";
@@ -172,13 +173,6 @@ interface TaskRow {
 
 const NOT_FOUND = () => new HttpError(404, "NOT_FOUND", "Kaynak bulunamadı.");
 
-const SECRET_PATTERNS = [
-  /\bsk-[A-Za-z0-9_-]{8,}\b/,
-  /\bAKIA[0-9A-Z]{16}\b/,
-  /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/,
-  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
-];
-
 const TEXT_FIELDS = [
   "purpose",
   "prompt",
@@ -215,10 +209,6 @@ function dateTime(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
   if (typeof value === "string") return value;
   throw new Error("Veritabanından geçersiz zaman damgası döndü.");
-}
-
-function containsSecret(value: string): boolean {
-  return SECRET_PATTERNS.some((pattern) => pattern.test(value));
 }
 
 function textFieldsOf(

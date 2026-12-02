@@ -296,8 +296,36 @@ describe.runIf(TEST_DATABASE_URL)("Davet uçları (test DB)", () => {
     await request(app).post("/api/invites/herhangi/accept").expect(401);
   });
 
-  // Not: bu test davranışı doğrular, satır kilidini (forUpdate) kanıtlamaz; kilit kaldırıldığında da
-  // geçtiği görüldü (istekler yerelde fiilen sıralı işleniyor). Kilit, üretimdeki yarışa karşı tutulur.
+  /**
+   * Katılımları iki ayrı istemciyle (= iki ayrı veritabanı bağlantısı) aynı anda yürütür. HTTP
+   * üzerinden gönderilen istekler yerelde fiilen sıraya giriyor ve yarışı göstermiyor.
+   */
+  async function acceptConcurrently(
+    attempts: [userId: string, token: string][]
+  ) {
+    const clients = attempts.map(() => createDb(TEST_DATABASE_URL ?? ""));
+    try {
+      const results = await Promise.allSettled(
+        attempts.map(([userId, token], index) =>
+          createPrismaInviteService(clients[index]!).acceptInvite(userId, token)
+        )
+      );
+      return results
+        .map((r) => {
+          if (r.status === "fulfilled") return "joined";
+          const error = r.reason as {
+            status?: number;
+            code?: string;
+            message: string;
+          };
+          return `${error.status ?? 500} ${error.code ?? error.message}`;
+        })
+        .sort();
+    } finally {
+      await Promise.all(clients.map((client) => client.close()));
+    }
+  }
+
   it("TC-33: aynı bağlantıyla eşzamanlı iki katılımdan yalnız biri başarılı (tek kullanımlık)", async () => {
     const lead = await createUser("Lider");
     const first = await createUser("Birinci");
@@ -305,11 +333,28 @@ describe.runIf(TEST_DATABASE_URL)("Davet uçları (test DB)", () => {
     const team = await createTeam(lead.id);
     const token = await invite(lead.id, team.id);
 
-    const statuses = (
-      await Promise.all([accept(first.id, token), accept(second.id, token)])
-    )
-      .map((response) => response.status)
-      .sort();
-    expect(statuses).toEqual([200, 410]);
+    expect(
+      await acceptConcurrently([
+        [first.id, token],
+        [second.id, token],
+      ])
+    ).toEqual(["410 INVITE_EXPIRED", "joined"]);
+  });
+
+  // #49 incelemesi (Onur): üyelik kontrolü ekip kilidinden önceyken ikinci istek birincil anahtar
+  // ihlaliyle 500 dönebiliyordu.
+  it("TC-33b: aynı kullanıcı iki farklı davetle eşzamanlı katılırsa biri katılır, diğeri 409 ALREADY_MEMBER (500 değil)", async () => {
+    const lead = await createUser("Lider");
+    const user = await createUser("Çift davetli");
+    const team = await createTeam(lead.id);
+    const tokenA = await invite(lead.id, team.id);
+    const tokenB = await invite(lead.id, team.id);
+
+    expect(
+      await acceptConcurrently([
+        [user.id, tokenA],
+        [user.id, tokenB],
+      ])
+    ).toEqual(["409 ALREADY_MEMBER", "joined"]);
   });
 });

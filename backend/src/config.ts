@@ -6,6 +6,11 @@ export interface AppConfig {
   secureCookies: boolean;
   /** Ters vekil arkasında istemci IP'sini doğru okumak için Express `trust proxy` değeri. */
   trustProxy: number | false;
+  /**
+   * Derlenmiş frontend dosyalarının klasörü (Docker imajında). Verilirse backend arayüzü de sunar,
+   * böylece arayüz ve API aynı kökenden gelir (NFR-06, devreye alma).
+   */
+  staticDir?: string;
 }
 
 const MIN_SECRET_LENGTH = 32;
@@ -34,5 +39,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jwtSecret,
     secureCookies: production,
     trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : false,
+    ...(env.STATIC_DIR ? { staticDir: env.STATIC_DIR } : {}),
   };
 }

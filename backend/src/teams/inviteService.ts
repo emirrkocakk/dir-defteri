@@ -76,21 +76,20 @@ export function createPrismaInviteService(
     userId: string,
     invite: { teamId: string; role: InviteRole }
   ) {
-    const existing = await tx.orm.public.Membership.select("role")
-      .where({ teamId: invite.teamId, userId })
-      .first();
-    if (existing)
-      throw new HttpError(409, "ALREADY_MEMBER", "Zaten bu ekiptesiniz.");
-
-    // Ekip satırı kilitlidir: eşzamanlı iki katılım kapasiteyi aşamaz.
+    // Önce ekip satırı kilitlenir, üyelikler kilitten SONRA okunur: aynı ekibe eşzamanlı katılımlar
+    // sıraya girer; böylece kapasite aşılmaz ve aynı kullanıcının iki farklı davetle eşzamanlı
+    // katılması birincil anahtar ihlaline (500) değil 409 ALREADY_MEMBER'a düşer.
     const team = await tx.orm.public.Team.select("maxMembers")
       .where({ id: invite.teamId })
       .forUpdate()
       .first();
     if (!team) throw INVITE_INVALID();
-    const memberships = await tx.orm.public.Membership.select("role")
+    const memberships = await tx.orm.public.Membership.select("userId", "role")
       .where({ teamId: invite.teamId })
       .all();
+    if (memberships.some((m) => m.userId === userId))
+      throw new HttpError(409, "ALREADY_MEMBER", "Zaten bu ekiptesiniz.");
+
     const counted = memberships.filter((m) => m.role !== "evaluator").length;
     if (wouldExceedCapacity(invite.role, counted, team.maxMembers))
       throw new HttpError(
