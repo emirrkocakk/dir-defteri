@@ -120,7 +120,7 @@ export function DashboardPage() {
         />
         <h1 className="text-2xl font-semibold text-slate-900">Ekip panosu</h1>
         <p className="text-sm text-slate-600">
-          Üye başına görev, YZ kaydı ve puanlanmış kayıtların ortalama DIR yüzdesi.
+          Üye başına görev, YZ kaydı ve onaylanmış kayıtların ortalama DIR yüzdesi.
         </p>
       </div>
       <div className="max-w-xs">

@@ -35,7 +35,7 @@ describe('Ekip panosu', () => {
     expect(ben.getByRole('rowheader')).toHaveTextContent(`${DEMO_KULLANICI.name} (sen)`)
     expect(ben.getAllByRole('cell').map((c) => c.textContent)).toEqual(['1', '0', 'puan yok'])
     const ece = within(await satir(EKIP_ARKADASI.name))
-    expect(ece.getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', '1', '51'])
+    expect(ece.getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', '1', 'puan yok'])
   })
 
   it('değerlendiriciyi listeye koymaz', async () => {
@@ -44,18 +44,21 @@ describe('Ekip panosu', () => {
     expect(screen.queryByRole('rowheader', { name: DEGERLENDIRICI.name })).not.toBeInTheDocument()
   })
 
-  it('ortalama yalnız puanlanmış kayıtlardan hesaplanır', async () => {
+  it('ortalama yalnız onaylanmış ve puanlanmış kayıtlardan hesaplanır (#50)', async () => {
+    const onayli = { ...BEKLEYEN_KAYIT, status: 'approved' as const }
     db.get().kayitlar.push(
       {
-        ...BEKLEYEN_KAYIT,
+        ...onayli,
         id: 'bbbbbbbb-0000-4000-8000-000000000001',
         score: { ...BEKLEYEN_KAYIT.score, dirPercent: 29 },
       },
-      { ...BEKLEYEN_KAYIT, id: 'bbbbbbbb-0000-4000-8000-000000000002', score: null },
+      { ...onayli, id: 'bbbbbbbb-0000-4000-8000-000000000002' },
+      { ...onayli, id: 'bbbbbbbb-0000-4000-8000-000000000003', score: null },
     )
     uygulamayiAc(ADRES)
+    // 51 (onay bekliyor) sayılmaz; onaylı 29 ve 51 → 40. Puansız kayıt yalnız sayıya girer.
     const ece = within(await satir(EKIP_ARKADASI.name))
-    expect(ece.getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', '3', '40'])
+    expect(ece.getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', '4', '40'])
   })
 
   it('faz seçilince yalnız o fazın görevlerini sayar', async () => {

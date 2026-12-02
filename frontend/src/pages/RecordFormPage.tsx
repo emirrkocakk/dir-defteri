@@ -120,9 +120,17 @@ export function RecordFormPage() {
       .catch((e: unknown) => setYuklemeHatasi(hataMesaji(e)))
   }, [taskId])
 
+  // Metin değişince eski onaylar geçersiz: onaylanan gizli bilgi silinmiş, yenisi eklenmiş
+  // olabilir (FR-16). Sunucu kaydederken yeniden tarar, gerekirse uyarı yeniden çıkar.
+  function metniDegistir(ad: keyof AiRecordInput, deger: string) {
+    setForm({ ...form, [ad]: deger, acknowledgeSecretWarning: false })
+    setGizliAlanlar([])
+    setPasifOnaylandi(false)
+  }
+
   const metin = (ad: keyof AiRecordInput) => ({
     value: String(form[ad] ?? ''),
-    onChange: (e: { target: { value: string } }) => setForm({ ...form, [ad]: e.target.value }),
+    onChange: (e: { target: { value: string } }) => metniDegistir(ad, e.target.value),
     maxLength: 10000,
     hata: hatalar[ad],
   })

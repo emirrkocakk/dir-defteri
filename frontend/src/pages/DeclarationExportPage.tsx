@@ -47,8 +47,14 @@ function dosyayiIndir(icerik: Blob, ad: string) {
   const a = document.createElement('a')
   a.href = adres
   a.download = ad
+  // Firefox bağlantı belgede değilse tıklamayı yok sayar; adres de tıklama işlenmeden
+  // bırakılırsa indirme yarıda kalabilir. İkisi de bir sonraki turda temizlenir.
+  document.body.append(a)
   a.click()
-  URL.revokeObjectURL(adres)
+  setTimeout(() => {
+    URL.revokeObjectURL(adres)
+    a.remove()
+  }, 0)
 }
 
 function IndirmeAlani({ ekipId, faz, sayim }: { ekipId: string; faz: Phase; sayim: Sayim }) {

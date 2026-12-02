@@ -469,7 +469,10 @@ function katkiPanosu(ekip: Team, fazId: string | null) {
     .filter((m) => m.role !== 'evaluator')
     .map((m) => {
       const benim = kayitlar.filter((r) => r.ownerId === m.userId)
-      const puanlar = benim.flatMap((r) => (r.score ? [r.score.dirPercent] : []))
+      // Sunucuyla aynı: ortalamaya yalnız onaylanmış ve puanlanmış kayıtlar girer (#50).
+      const puanlar = benim.flatMap((r) =>
+        r.status === 'approved' && r.score ? [r.score.dirPercent] : [],
+      )
       return {
         userId: m.userId,
         name: m.name,

@@ -92,6 +92,33 @@ describe('Kayıt geçmişi (FR-14)', () => {
     expect(olaylar[1]).toHaveTextContent('DIR skoru: — → 51')
   })
 
+  it('sunucunun alan adlarını Türkçe yazar, gizli metni ve kimlikleri göstermez', async () => {
+    db.get().oturum = DEMO_KULLANICI.id
+    db.get().gecmis.push({
+      id: 'eeeeeeee-0000-4000-8000-000000000099',
+      recordId: BEKLEYEN_KAYIT.id,
+      actorId: DEMO_KULLANICI.id,
+      actorName: DEMO_KULLANICI.name,
+      action: 'approved',
+      createdAt: '2026-11-21T10:00:00Z',
+      changes: {
+        status: { from: 'pending_review', to: 'approved' },
+        d: { from: null, to: 5 },
+        dReason: { from: null, to: '[redacted]' },
+        prompt: { from: '[redacted]', to: '[redacted]' },
+        reviewerId: { from: null, to: DEMO_KULLANICI.id },
+      },
+    })
+    uygulamayiAc(`/kayitlar/${BEKLEYEN_KAYIT.id}`)
+    const son = (await screen.findByRole('list', { name: 'Kayıt geçmişi' })).lastElementChild!
+    expect(son).toHaveTextContent('Durum: Onay bekliyor → Onaylı')
+    expect(son).toHaveTextContent('D: — → 5')
+    expect(son).toHaveTextContent('D gerekçesi yazıldı')
+    expect(son).toHaveTextContent('İstem değişti')
+    expect(son).not.toHaveTextContent('redacted')
+    expect(son).not.toHaveTextContent(DEMO_KULLANICI.id)
+  })
+
   it('onaylayınca geçmişe "onayladı" eklenir', async () => {
     db.get().oturum = DEMO_KULLANICI.id
     const { user } = uygulamayiAc(`/ekipler/${DEMO_GOREV.teamId}/onay`)

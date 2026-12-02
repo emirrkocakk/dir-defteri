@@ -19,10 +19,17 @@ const TARIH = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeStyle: '
 
 function Baglanti({ adres, sonTarih }: { adres: string; sonTarih: string }) {
   const [kopyalandi, setKopyalandi] = useState(false)
+  const [kopyaHatasi, setKopyaHatasi] = useState(false)
 
+  // Pano izni yoksa ya da sayfa güvenli bağlamda değilse (http) writeText hata verir.
   async function kopyala() {
-    await navigator.clipboard.writeText(adres)
-    setKopyalandi(true)
+    try {
+      await navigator.clipboard.writeText(adres)
+      setKopyalandi(true)
+      setKopyaHatasi(false)
+    } catch {
+      setKopyaHatasi(true)
+    }
   }
 
   return (
@@ -44,6 +51,11 @@ function Baglanti({ adres, sonTarih }: { adres: string; sonTarih: string }) {
           {kopyalandi ? 'Kopyalandı' : 'Kopyala'}
         </Dugme>
       </div>
+      {kopyaHatasi && (
+        <p role="alert" className="text-red-700">
+          Kopyalanamadı, bağlantıyı elle seçip kopyala.
+        </p>
+      )}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   db,
   DEMO_GOREV,
@@ -50,6 +50,19 @@ describe('Davet bağlantısı oluşturma (lider)', () => {
     expect(davet.role).toBe('evaluator')
     expect(baglanti).toHaveValue(`${window.location.origin}/davet/${davet.token}`)
     expect(kutu).toHaveTextContent(/Tek kullanımlık; .* tarihine kadar geçerli/)
+  })
+
+  it('pano izni yoksa elle kopyalamasını söyler', async () => {
+    const { user } = uygulamayiAc(`/ekipler/${EKIP}`)
+    await user.click(await screen.findByRole('button', { name: '+ Üye ekle' }))
+    const kutu = screen.getByRole('dialog', { name: 'Üye ekle' })
+    await user.click(within(kutu).getByRole('button', { name: 'Bağlantı oluştur' }))
+    await within(kutu).findByLabelText('Davet bağlantısı')
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('izin yok'))
+    await user.click(within(kutu).getByRole('button', { name: 'Kopyala' }))
+    expect(await within(kutu).findByRole('alert')).toHaveTextContent(
+      'Kopyalanamadı, bağlantıyı elle seçip kopyala.',
+    )
   })
 
   it('"Üye ekle" pencere açar; Esc, ✕ ve arka plan kapatır, odak düğmeye döner', async () => {

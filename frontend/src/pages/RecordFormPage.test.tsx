@@ -134,6 +134,25 @@ describe('YZ kaydı formu', () => {
     expect(benimKayitlarim()[0].warnings).toContain('SECRET_PATTERN')
   })
 
+  it('onaydan sonra metin değişirse onay düşer; yeni gizli anahtar onaysız gitmez (FR-16)', async () => {
+    const { user } = uygulamayiAc(ADRES)
+    await zorunlulariDoldur(user)
+    await user.type(screen.getByLabelText("YZ'ye ne istedin (istem)"), ' sk-1234567890abcdef')
+    await user.type(screen.getByLabelText('Senin müdahalen'), 'Düzelttim')
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Uyarıyı okudum, yine de kaydet' }),
+    )
+
+    await user.type(screen.getByLabelText('Nasıl doğruladın'), 'anahtar sk-zzzzzzzz87654321')
+    expect(screen.queryByRole('checkbox', { name: /Uyarıyı okudum/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Kaydet ve puanla' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bulunan alanlar: İstem')
+    expect(screen.getByRole('checkbox', { name: /Uyarıyı okudum/ })).not.toBeChecked()
+    expect(benimKayitlarim()).toHaveLength(0)
+  })
+
   it('pasif devretme onaylandıysa gizli anahtar onayından sonra tekrar sormaz', async () => {
     const { user } = uygulamayiAc(ADRES)
     await zorunlulariDoldur(user)
