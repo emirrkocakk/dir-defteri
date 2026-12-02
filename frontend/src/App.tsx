@@ -3,6 +3,7 @@ import { AppLayout } from './components/AppLayout'
 import { GuestOnly, RequireAuth } from './components/RouteGuards'
 import { DeclarationExportPage } from './pages/DeclarationExportPage'
 import { HomePage } from './pages/HomePage'
+import { InviteAcceptPage } from './pages/InviteAcceptPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RecordFormPage } from './pages/RecordFormPage'
@@ -28,6 +29,7 @@ export function App() {
           <Route path="/ekipler/:teamId" element={<TeamPage />} />
           <Route path="/ekipler/:teamId/onay" element={<ReviewQueuePage />} />
           <Route path="/ekipler/:teamId/beyan" element={<DeclarationExportPage />} />
+          <Route path="/davet/:token" element={<InviteAcceptPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

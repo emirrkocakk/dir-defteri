@@ -11,7 +11,7 @@ import type {
   ScoreInput,
   Team,
 } from '../api/client'
-import { db, disaAc } from './db'
+import { db, disaAc, type MockDavet } from './db'
 import { puanHesapla } from './dir'
 
 // openapi.yaml'daki uçların sahte karşılıkları. Durum kodları ve hata kodları kontrata uyar;
@@ -135,6 +135,45 @@ export const handlers = [
     if (!k) return oturumYok()
     const ekip = ekipAyrintisi(k.id, String(params.teamId))
     return ekip ? HttpResponse.json(ekip) : bulunamadi()
+  }),
+
+  http.post(`${API}/teams/:teamId/invites`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const ekip = ekipAyrintisi(k.id, String(params.teamId))
+    if (!ekip) return bulunamadi()
+    if (!ekip.members.some((m) => m.userId === k.id && m.role === 'lead')) {
+      return hata(403, 'FORBIDDEN', 'Yalnızca ekip lideri davet oluşturabilir')
+    }
+    const { role } = (await request.json()) as { role: MockDavet['role'] }
+    const davet: MockDavet = {
+      token: crypto.randomUUID().replaceAll('-', ''),
+      teamId: ekip.id,
+      role,
+      expiresAt: new Date(Date.now() + DAVET_SURESI_MS).toISOString(),
+      kullanildi: false,
+    }
+    db.get().davetler.push(davet)
+    db.kaydet()
+    return HttpResponse.json({ token: davet.token, expiresAt: davet.expiresAt }, { status: 201 })
+  }),
+
+  http.post(`${API}/invites/:token/accept`, async ({ params }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const davet = db.get().davetler.find((d) => d.token === params.token)
+    if (!davet) return bulunamadi()
+    const engel = katilmaEngeli(k.id, davet)
+    if (engel) return engel
+    const ozet = Object.values(db.get().ekipler)
+      .flat()
+      .find((e) => e.id === davet.teamId)!
+    ;(db.get().ekipler[k.id] ??= []).push({ ...ozet, myRole: davet.role })
+    davet.kullanildi = true
+    db.kaydet()
+    return HttpResponse.json(ekipAyrintisi(k.id, davet.teamId))
   }),
 
   http.get(`${API}/teams/:teamId/phases`, async ({ params }) => {
@@ -452,13 +491,34 @@ function ekipAyrintisi(kullaniciId: string, ekipId: string): Team | undefined {
     course: ozet.course,
     term: ozet.term,
     minMembers: 5,
-    maxMembers: 7,
+    maxMembers: EKIP_UST_SINIRI,
     members,
     warnings: sayilan < 5 ? ['TEAM_INCOMPLETE'] : [],
   }
 }
 
 const bulunamadi = () => hata(404, 'NOT_FOUND', 'Kaynak bulunamadı')
+
+const DAVET_SURESI_MS = 7 * 24 * 60 * 60 * 1000
+const EKIP_UST_SINIRI = 7
+
+/** Kontrattaki sıra: 410 süresi dolmuş/kullanılmış (TC-03), 409 zaten üye, 409 ekip dolu. */
+function katilmaEngeli(kullaniciId: string, davet: MockDavet) {
+  if (davet.kullanildi || Date.parse(davet.expiresAt) < Date.now()) {
+    return hata(410, 'INVITE_EXPIRED', 'Davet süresi dolmuş veya kullanılmış')
+  }
+  if ((db.get().ekipler[kullaniciId] ?? []).some((e) => e.id === davet.teamId)) {
+    return hata(409, 'ALREADY_MEMBER', 'Zaten ekiptesiniz')
+  }
+  const sayilan = Object.values(db.get().ekipler)
+    .flat()
+    .filter((e) => e.id === davet.teamId && e.myRole !== 'evaluator').length
+  // Değerlendiriciler üye sayısına girmez; ekip doluyken değerlendirici yine katılabilir.
+  if (davet.role === 'member' && sayilan >= EKIP_UST_SINIRI) {
+    return hata(409, 'TEAM_FULL', 'Ekip dolu')
+  }
+  return undefined
+}
 
 /** Kullanıcının ekibindeki bir göreve ait kayıt; değilse undefined (TC-16: başka ekip → 404). */
 function erisilebilirKayit(kullaniciId: string, kayitId: string) {

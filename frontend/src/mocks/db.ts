@@ -18,6 +18,16 @@ interface MockDurum {
   oturum: string | null
   /** e-posta → son 15 dakikadaki hatalı deneme zamanları (T1, TC-02) */
   hataliDenemeler: Record<string, number[]>
+  /** Davet bağlantıları (UC-01, FR-02): tek kullanımlık, 7 gün geçerli */
+  davetler: MockDavet[]
+}
+
+export interface MockDavet {
+  token: string
+  teamId: string
+  role: 'member' | 'evaluator'
+  expiresAt: string
+  kullanildi: boolean
 }
 
 export const DEMO_KULLANICI = {
@@ -117,6 +127,15 @@ export const BEKLEYEN_KAYIT = {
   updatedAt: '2026-11-25T09:30:00Z',
 } satisfies AiRecord
 
+/** Süresi dolmuş örnek davet; TC-03 hata ekranını denemek için (/davet/suresi-dolmus-ornek). */
+export const SURESI_DOLMUS_DAVET = {
+  token: 'suresi-dolmus-ornek',
+  teamId: KALITE_EKIBI,
+  role: 'member',
+  expiresAt: '2026-11-01T00:00:00Z',
+  kullanildi: false,
+} satisfies MockDavet
+
 const kopya = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 
 function baslangic(): MockDurum {
@@ -154,13 +173,14 @@ function baslangic(): MockDurum {
     kayitlar: [kopya(BEKLEYEN_KAYIT)],
     oturum: null,
     hataliDenemeler: {},
+    davetler: [kopya(SURESI_DOLMUS_DAVET)],
   }
 }
 
 // Tarayıcıdaki mock modunda sayfa yenilense de sahte oturum kaybolmasın diye durum
 // sessionStorage'da tutulur. Bu yalnız MSW'nin kendi sahte veritabanıdır; uygulama kodu
 // hiçbir oturum bilgisini tarayıcı depolamasına yazmaz.
-const ANAHTAR = 'dir-defteri-mock-db-v5'
+const ANAHTAR = 'dir-defteri-mock-db-v6'
 const kalici = import.meta.env.MODE === 'mock' && typeof sessionStorage !== 'undefined'
 
 function yukle(): MockDurum {

@@ -1,0 +1,101 @@
+import { useState } from 'react'
+import { api } from '../api/client'
+import { hataMesaji } from '../api/errors'
+import { Dugme, Secim, Uyari } from './ui'
+
+// UC-01 · FR-02 / UC-08 · FR-13: lider, üye ya da değerlendirici için davet bağlantısı üretir.
+// Bağlantı tek kullanımlıktır ve 7 gün geçerlidir; kişiye e-postayla değil, elden iletilir.
+
+type DavetRolu = 'member' | 'evaluator'
+
+const ROL_SECENEKLERI: { deger: DavetRolu; ad: string }[] = [
+  { deger: 'member', ad: 'Üye' },
+  { deger: 'evaluator', ad: 'Değerlendirici (salt okunur)' },
+]
+
+const TARIH = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeStyle: 'short' })
+
+function Baglanti({ adres, sonTarih }: { adres: string; sonTarih: string }) {
+  const [kopyalandi, setKopyalandi] = useState(false)
+
+  async function kopyala() {
+    await navigator.clipboard.writeText(adres)
+    setKopyalandi(true)
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm">
+      <label className="flex flex-col gap-1.5 font-medium text-green-900">
+        Davet bağlantısı
+        <input
+          readOnly
+          value={adres}
+          onFocus={(e) => e.target.select()}
+          className="rounded-lg border border-green-300 bg-white px-3 py-2 font-mono text-xs text-slate-800"
+        />
+      </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-green-900">
+          Tek kullanımlık; {TARIH.format(new Date(sonTarih))} tarihine kadar geçerli.
+        </p>
+        <Dugme type="button" gorunum="ikincil" onClick={() => void kopyala()}>
+          {kopyalandi ? 'Kopyalandı' : 'Kopyala'}
+        </Dugme>
+      </div>
+    </div>
+  )
+}
+
+export function DavetKutusu({ ekipId }: { ekipId: string }) {
+  const [rol, setRol] = useState<DavetRolu>('member')
+  const [davet, setDavet] = useState<{ adres: string; sonTarih: string }>()
+  const [hata, setHata] = useState<string>()
+  const [olusturuluyor, setOlusturuluyor] = useState(false)
+
+  async function olustur() {
+    setOlusturuluyor(true)
+    setHata(undefined)
+    try {
+      const { data, error } = await api.POST('/teams/{teamId}/invites', {
+        params: { path: { teamId: ekipId } },
+        body: { role: rol },
+      })
+      if (!data) return setHata(hataMesaji(error))
+      const adres = new URL(`/davet/${encodeURIComponent(data.token)}`, window.location.origin)
+      setDavet({ adres: adres.href, sonTarih: data.expiresAt })
+    } catch (e) {
+      setHata(hataMesaji(e))
+    } finally {
+      setOlusturuluyor(false)
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="davet-baslik"
+      className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+    >
+      <h2 id="davet-baslik" className="text-lg font-semibold text-slate-900">
+        Ekibe davet et
+      </h2>
+      {hata && <Uyari>{hata}</Uyari>}
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-56">
+          <Secim
+            etiket="Davet edilen kişinin rolü"
+            secenekler={ROL_SECENEKLERI}
+            value={rol}
+            onChange={(e) => {
+              setRol(e.target.value as DavetRolu)
+              setDavet(undefined)
+            }}
+          />
+        </div>
+        <Dugme type="button" onClick={() => void olustur()} yukleniyor={olusturuluyor}>
+          Bağlantı oluştur
+        </Dugme>
+      </div>
+      {davet && <Baglanti adres={davet.adres} sonTarih={davet.sonTarih} />}
+    </section>
+  )
+}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { api, type Team } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
+import { DavetKutusu } from '../components/DavetKutusu'
 import { EkipGorevleri } from '../components/EkipGorevleri'
 import { KonumCubugu } from '../components/KonumCubugu'
 import { Uyari, Yukleniyor } from '../components/ui'
@@ -67,6 +68,12 @@ function EkipBaglantilari({
   )
 }
 
+/** Davetle katılınca ekip sayfasına "… ekibine katıldın" bildirimiyle gelinir. */
+function Bildirim() {
+  const bildirim = (useLocation().state as { bildirim?: string } | null)?.bildirim
+  return bildirim ? <Uyari tur="basari">{bildirim}</Uyari> : null
+}
+
 function EksikUyarisi({ ekip }: { ekip: Team }) {
   if (!ekip.warnings.includes('TEAM_INCOMPLETE')) return null
   const sayilan = ekip.members.filter((m) => m.role !== 'evaluator').length
@@ -116,6 +123,7 @@ export function TeamPage() {
           <EkipBaglantilari ekipId={ekip.id} rol={benimRolum} bekleyen={bekleyen} />
         </div>
       </div>
+      <Bildirim />
       <EksikUyarisi ekip={ekip} />
       <section aria-labelledby="uyeler-baslik" className="flex flex-col gap-3">
         <h2 id="uyeler-baslik" className="text-lg font-semibold text-slate-900">
@@ -123,6 +131,7 @@ export function TeamPage() {
         </h2>
         <UyeListesi uyeler={ekip.members} benimId={user?.id} />
       </section>
+      {benimRolum === 'lead' && <DavetKutusu ekipId={ekip.id} />}
       <section aria-labelledby="gorevler-baslik" className="flex flex-col gap-3">
         <h2 id="gorevler-baslik" className="text-lg font-semibold text-slate-900">
           Görevler
