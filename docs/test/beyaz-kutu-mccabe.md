@@ -306,4 +306,53 @@ TC bloğunda 3 numara kaldı; testi olmayan üç yolun (Y2, Y4, Y8) her birine b
 
 ## 3. Beyaz kutu testleri
 
-> TODO: TC-36–TC-45 Vitest testleri, `dir.ts` dal kapsamı raporu, satır ve temel yol kapsamı karşılaştırması.
+Testler, test adında TC ve yol numarasıyla şu dosyalardadır:
+
+| TC           | Dosya                                                                    | Tür                                  |
+| ------------ | ------------------------------------------------------------------------ | ------------------------------------ |
+| TC-36–TC-42  | `backend/src/dir.test.ts` ("calculateDirScore beyaz kutu temel yolları") | Birim                                |
+| TC-43, TC-44 | `backend/src/records/record.test.ts` ("YZ kayıt uçları (test DB)")       | Entegrasyon (test DB, HTTP)          |
+| TC-45        | `backend/src/records/record.test.ts` ("reviewRecord savunmacı dal")      | Birim (sahte `Db`, test DB gerekmez) |
+
+Çalıştırma: `docker compose up -d test-db`, ardından `.env` içindeki `TEST_DATABASE_URL` ile
+`npm --prefix backend run test:coverage`. Sonuç (2 Aralık 2026): 12 dosya, 158/158 test geçti.
+
+### Testlerin hatayı yakaladığının kontrolü (mutasyon)
+
+Her satırda kod geçici olarak bozuldu, testler çalıştırıldı, sonra kod geri alındı.
+
+| #   | Bozulan kod                                                 | Başarısız olan yeni testler | Başarısız olan eski testler |
+| --- | ----------------------------------------------------------- | --------------------------- | --------------------------- |
+| M1  | `dir.ts`: `r < 4` → `r <= 4`                                | TC-38                       | TC-11 (R=4)                 |
+| M2  | `dir.ts`: gizlilik vetosunda `effectiveD = 1` yerine `d`    | TC-40, TC-41, TC-42         | R-20, "both warning codes"  |
+| M3  | `dir.ts`: `vetoed = lowReviewVeto` (gizlilik vetosu düşer)  | TC-40, TC-41                | R-20                        |
+| M4  | `reviewRecord`: lider dalı kaldırıldı (`role !== "member"`) | TC-44                       | —                           |
+| M5  | `reviewRecord`: `if (!updated)` kontrolü kaldırıldı         | TC-45                       | —                           |
+| M6  | `reviewRecord`: kayıt yoksa 404 yerine 403                  | TC-43                       | —                           |
+
+M4–M6'yı mevcut testlerin hiçbiri yakalamadı; yalnız bu issue'da eklenen testler yakaladı.
+
+### Kapsam
+
+Kaynak: `@vitest/coverage-v8` (`backend/coverage/lcov.info`, `coverage-summary.json`).
+
+| Ölçüm                                        | Yeni testlerden önce                       | Sonra                                                                                               |
+| -------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `dir.ts` satır / dal kapsamı                 | %100 / %100 (26/26 dal)                    | %100 / %100 (26/26 dal)                                                                             |
+| `dir.ts` dal kapsamı, yalnız TC-36–TC-42     | —                                          | %92,3 (karşılanmayan: `parseRating` geçersiz girdi, `getBand` 11–35 bandı; ikisi de ayrı fonksiyon) |
+| `reviewRecord` satır kapsamı (satır 821–876) | 20/20 (%100)                               | 20/20 (%100)                                                                                        |
+| `reviewRecord` dal kapsamı                   | 18/20 (Y2: satır 823, Y8: satır 873 eksik) | 20/20                                                                                               |
+| `reviewRecord` çalıştırılan temel yol        | 5/8 (Y2, Y4, Y8 yok)                       | 8/8                                                                                                 |
+| Backend toplam satır / dal                   | —                                          | %90,39 / %76,85                                                                                     |
+
+Not: v8 kapsam aracı `role !== "lead" && role !== "member"` ifadesindeki kısa devreyi ayrı dal saymaz;
+bu yüzden Y4'ün (lider dalı) eksik olduğu dal raporunda görünmez, yalnız yol tablosunda görünür.
+
+> TODO: Kapsam raporunun ekran görüntüsü.
+
+### Satır kapsamı ile temel yol kapsamının karşılaştırması
+
+Gereken test sayısı: `calculateDirScore` için 7 (gerçekleşebilir yolların hepsi), `reviewRecord` için
+eksik 3 yol için 3. `reviewRecord` satır kapsamı eklemeden önce de %100'dü.
+
+> TODO (Abdurrahman Gökçen): Temel yol testinin satır kapsamına göre ne kazandırdığının değerlendirmesi.
