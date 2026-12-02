@@ -98,6 +98,7 @@ yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
 | Backend birim + entegrasyon + kontrat | `npm test` | Veritabanı testleri için önce aşağıdaki test DB adımları |
 | Backend kapsam | `npm --prefix backend run test:coverage` | Satır ≥ %70, `dir.ts` dal %100 eşiği |
 | Frontend | `npm --prefix frontend test` | Vitest + Testing Library + MSW |
+| Uçtan uca (E2E) | `npm --prefix e2e test` (duman seti: `npm --prefix e2e run test:smoke`) | Playwright; önce `docker compose up -d --build`, ilk seferde `npm --prefix e2e ci` ve `npm --prefix e2e exec -- playwright install chromium`. Ayrıntı: [docs/test/e2e.md](docs/test/e2e.md) |
 | Lint | `npm run lint` ve `npm --prefix frontend run lint` | Karmaşıklık ≤ 10 |
 
 Veritabanı testleri için test DB'si:
