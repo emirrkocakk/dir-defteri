@@ -92,6 +92,10 @@ bilgisayardaki yerel PostgreSQL'i durdurun.
 kullanılmayınca uyur, ilk açılış ~1 dk sürebilir). Dağıtım akışı, geri alma ve
 yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
 
+Staging veritabanında demo verisi yoktur (seed yalnız yerelde çalışır). Denemek için **Kayıt olun**
+bağlantısıyla hesap açıp bir ekip oluşturarak başlayın. Onay akışını görmek için ikinci bir hesapla
+ekibe katılmak gerekir (kişi kendi kaydını onaylayamaz).
+
 ## Testleri çalıştırma
 
 | Test | Komut | Not |
@@ -100,6 +104,8 @@ yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
 | Backend kapsam | `npm --prefix backend run test:coverage` | Satır ≥ %70, `dir.ts` dal %100 eşiği |
 | Frontend | `npm --prefix frontend test` | Vitest + Testing Library + MSW |
 | Lint | `npm run lint` ve `npm --prefix frontend run lint` | Karmaşıklık ≤ 10 |
+| Performans (k6) | `k6 run perf/load-test.js` | Uygulama açıkken (`docker compose up`); staging ve Docker ile çalıştırma: [perf/README.md](perf/README.md) |
+| Uçtan uca (Playwright) | — | #41 ile eklenecek |
 
 Veritabanı testleri için test DB'si:
 

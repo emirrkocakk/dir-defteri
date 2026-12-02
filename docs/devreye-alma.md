@@ -112,6 +112,7 @@ Render'ın ücretsiz PostgreSQL planı otomatik yedek almaz ve **oluşturuldukta
 | --- | --- |
 | Staging veritabanı oluşturuldu | 2 Aralık 2026 |
 | Son kullanma (oluşturma + 30 gün) | 1 Ocak 2027 (Render panosundaki tarih esas alınır) |
+| İlk elle yedek (`pg_dump`) | En geç 15 Aralık 2026, Emir Koçak |
 | Faz 4 sunumu | 17 Aralık 2026 |
 | Faz 5 sunumu ve teslim | *Takvime göre yazılacak* |
 

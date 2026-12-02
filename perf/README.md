@@ -12,8 +12,8 @@ k6 run perf/load-test.js
 # Docker ile k6 çalıştırma (yerelde k6 kurulu değilse)
 docker run --rm -i --network host -v "$PWD/perf:/perf" grafana/k6 run /perf/load-test.js
 
-# Staging ortamında (F4-02 sonrası)
-BASE_URL=https://<staging-url>/api VUS=50 DURATION=5m k6 run perf/load-test.js
+# Staging ortamında
+BASE_URL=https://dir-defteri-staging.onrender.com/api VUS=50 DURATION=5m k6 run perf/load-test.js
 ```
 
 ## 2. Lighthouse (NFR-03, NFR-08)
