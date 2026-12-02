@@ -20,34 +20,34 @@ function KatkiTablosu({ satirlar, benimId }: { satirlar: Katki[]; benimId?: stri
   }
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table className="w-full min-w-[28rem] text-left text-sm">
+      <table className="w-full text-left text-sm">
         <caption className="sr-only">Üye başına katkı</caption>
         <thead className="bg-slate-50 text-slate-700">
           <tr>
-            <th scope="col" className="px-4 py-3 font-semibold">
+            <th scope="col" className="px-3 py-3 sm:px-4 font-semibold">
               Üye
             </th>
-            <th scope="col" className="px-4 py-3 text-right font-semibold">
+            <th scope="col" className="px-3 py-3 sm:px-4 text-right font-semibold">
               Görev
             </th>
-            <th scope="col" className="px-4 py-3 text-right font-semibold">
+            <th scope="col" className="px-3 py-3 sm:px-4 text-right font-semibold">
               YZ kaydı
             </th>
-            <th scope="col" className="px-4 py-3 text-right font-semibold">
-              Ortalama DIR%
+            <th scope="col" className="px-3 py-3 sm:px-4 text-right font-semibold">
+              Ort. DIR%
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200">
           {satirlar.map((s) => (
             <tr key={s.userId}>
-              <th scope="row" className="px-4 py-3 font-medium text-slate-900">
+              <th scope="row" className="px-3 py-3 sm:px-4 font-medium text-slate-900">
                 {s.name}
                 {s.userId === benimId && ' (sen)'}
               </th>
-              <td className="px-4 py-3 text-right">{s.taskCount}</td>
-              <td className="px-4 py-3 text-right">{s.recordCount}</td>
-              <td className="px-4 py-3 text-right">
+              <td className="px-3 py-3 sm:px-4 text-right">{s.taskCount}</td>
+              <td className="px-3 py-3 sm:px-4 text-right">{s.recordCount}</td>
+              <td className="px-3 py-3 sm:px-4 text-right">
                 {s.averageDirPercent === null ? (
                   <span className="text-slate-400">puan yok</span>
                 ) : (
