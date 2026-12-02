@@ -350,6 +350,16 @@ export const handlers = [
     return HttpResponse.json(kayit)
   }),
 
+  http.get(`${API}/teams/:teamId/dashboard`, async ({ params, request }) => {
+    await delay()
+    const k = oturumdakiKullanici()
+    if (!k) return oturumYok()
+    const ekip = ekipAyrintisi(k.id, String(params.teamId))
+    if (!ekip) return bulunamadi()
+    const fazId = new URL(request.url).searchParams.get('phaseId')
+    return HttpResponse.json(katkiPanosu(ekip, fazId))
+  }),
+
   http.get(`${API}/teams/:teamId/declaration/summary`, async ({ params, request }) => {
     await delay()
     const sonuc = beyanVerisi(String(params.teamId), request)
@@ -372,6 +382,29 @@ export const handlers = [
     })
   }),
 ]
+
+/** UC-07 · FR-12: değerlendirici hariç üye başına görev, kayıt ve ortalama DIR%. */
+function katkiPanosu(ekip: Team, fazId: string | null) {
+  const gorevler = db
+    .get()
+    .gorevler.filter((g) => g.teamId === ekip.id && (!fazId || g.phaseId === fazId))
+  const kayitlar = db.get().kayitlar.filter((r) => gorevler.some((g) => g.id === r.taskId))
+  return ekip.members
+    .filter((m) => m.role !== 'evaluator')
+    .map((m) => {
+      const benim = kayitlar.filter((r) => r.ownerId === m.userId)
+      const puanlar = benim.flatMap((r) => (r.score ? [r.score.dirPercent] : []))
+      return {
+        userId: m.userId,
+        name: m.name,
+        taskCount: gorevler.filter((g) => g.assigneeIds.includes(m.userId)).length,
+        recordCount: benim.length,
+        averageDirPercent: puanlar.length
+          ? Math.round((puanlar.reduce((a, b) => a + b, 0) / puanlar.length) * 10) / 10
+          : null,
+      }
+    })
+}
 
 type BeyanSayimi = {
   approved: number

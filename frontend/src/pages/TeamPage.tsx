@@ -43,7 +43,7 @@ function UyeListesi({ uyeler, benimId }: { uyeler: Uye[]; benimId?: string }) {
   )
 }
 
-/** Rolüne göre: lider beyanı dışa aktarır; değerlendirici dışındakiler onay kuyruğunu açar. */
+/** Pano herkese açık; rolüne göre: lider beyanı dışa aktarır; değerlendirici dışındakiler onay kuyruğunu açar. */
 function EkipBaglantilari({
   ekipId,
   rol,
@@ -55,6 +55,9 @@ function EkipBaglantilari({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
+      <Link to={`/ekipler/${ekipId}/pano`} className={BAGLANTI_DUGMESI}>
+        Ekip panosu
+      </Link>
       {rol === 'lead' && (
         <Link to={`/ekipler/${ekipId}/beyan`} className={BAGLANTI_DUGMESI}>
           Beyanı dışa aktar
