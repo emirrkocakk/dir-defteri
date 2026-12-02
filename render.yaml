@@ -1,0 +1,33 @@
+# Render staging (K4, F4-02). Render panosunda "New → Blueprint" ile bu dosya seçilir.
+# main dalına birleşen sürüm, CI kontrolleri geçtikten sonra otomatik dağıtılır.
+# Ayrıntılar: docs/devreye-alma.md
+services:
+  - type: web
+    name: dir-defteri-staging
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dir-defteri-db
+          property: connectionString
+      # Render 256 bitlik rastgele değer üretir; repoda gizli değer tutulmaz.
+      - key: JWT_SECRET
+        generateValue: true
+      # Render istekleri tek bir ters vekil üzerinden iletir (giriş hız sınırı doğru IP'yi görsün).
+      - key: TRUST_PROXY
+        value: "1"
+
+databases:
+  - name: dir-defteri-db
+    plan: free
+    region: frankfurt
+    databaseName: dir_db
+    user: dir_user
+    postgresMajorVersion: "16"

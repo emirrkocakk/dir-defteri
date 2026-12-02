@@ -28,6 +28,12 @@ describe("loadConfig (T2, ADR-004)", () => {
     });
   });
 
+  it("STATIC_DIR verilirse frontend klasörü olarak okunur", () => {
+    expect(
+      loadConfig({ JWT_SECRET: STRONG, STATIC_DIR: "/app/public" }).staticDir
+    ).toBe("/app/public");
+  });
+
   it("üretimde çerez Secure; TRUST_PROXY sayı olarak okunur", () => {
     expect(
       loadConfig({

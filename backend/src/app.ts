@@ -46,6 +46,19 @@ function openApiPath(): string {
   return found;
 }
 
+/**
+ * Derlenmiş frontend'i sunar. /api dışındaki bilinmeyen GET istekleri index.html'e düşer; böylece
+ * React yönlendiricisinin adresleri (ör. /ekip/...) sayfa yenilenince de açılır.
+ */
+function serveFrontend(app: express.Express, staticDir: string) {
+  const root = path.resolve(staticDir);
+  app.use(express.static(root, { index: "index.html" }));
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path.startsWith("/api")) return next();
+    res.sendFile(path.join(root, "index.html"));
+  });
+}
+
 export function createApp({
   config,
   users,
@@ -97,6 +110,7 @@ export function createApp({
   app.use("/api", (_req, res) =>
     sendError(res, 404, "NOT_FOUND", "Kaynak bulunamadı.")
   );
+  if (config.staticDir) serveFrontend(app, config.staticDir);
   app.use(errorHandler);
 
   return app;
