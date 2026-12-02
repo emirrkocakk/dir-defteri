@@ -88,7 +88,8 @@ bilgisayardaki yerel PostgreSQL'i durdurun.
 ## Staging
 
 `main` dalına birleşen her sürüm CI kontrolleri geçtikten sonra Render'a otomatik dağıtılır
-([render.yaml](render.yaml)). Adres: *Render kurulumundan sonra eklenecek.* Dağıtım akışı, geri alma ve
+([render.yaml](render.yaml)). Adres: **https://dir-defteri-staging.onrender.com** (ücretsiz plan: 15 dk
+kullanılmayınca uyur, ilk açılış ~1 dk sürebilir). Dağıtım akışı, geri alma ve
 yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
 
 ## Testleri çalıştırma

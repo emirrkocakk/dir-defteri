@@ -91,6 +91,8 @@ flowchart LR
 2. Oluşacak iki kaynak onaylanır: `dir-defteri-staging` (web servisi) ve `dir-defteri-db` (PostgreSQL).
 3. İlk dağıtım bitince servis adresi README'deki "Staging" bölümüne yazılır.
 
+Kurulum 2 Aralık 2026'da yapıldı: **https://dir-defteri-staging.onrender.com** (Frankfurt, ücretsiz plan).
+
 ## Geri alma
 
 Hatalı bir sürüm yayına çıkarsa:
@@ -108,12 +110,12 @@ Render'ın ücretsiz PostgreSQL planı otomatik yedek almaz ve **oluşturuldukta
 
 | | Tarih |
 | --- | --- |
-| Staging veritabanı oluşturuldu | *Render kurulumunda yazılacak* |
-| Son kullanma (oluşturma + 30 gün) | *Render kurulumunda yazılacak* |
+| Staging veritabanı oluşturuldu | 2 Aralık 2026 |
+| Son kullanma (oluşturma + 30 gün) | 1 Ocak 2027 (Render panosundaki tarih esas alınır) |
 | Faz 4 sunumu | 17 Aralık 2026 |
 | Faz 5 sunumu ve teslim | *Takvime göre yazılacak* |
 
-Veritabanı 2 Aralık civarında oluşturulursa Faz 4 sunumunu karşılar, ancak Ocak başında sona erer;
+Veritabanı Faz 4 sunumunu karşılar, ancak 1 Ocak 2027 civarında sona erer;
 Faz 5 demosu bundan sonraysa demodan önce yeni bir ücretsiz veritabanı açılıp son yedek geri
 yüklenir (aşağıdaki adımlar) ya da plan yükseltilir. Bu yüzden:
 
@@ -137,3 +139,7 @@ yüklenir (aşağıdaki adımlar) ya da plan yükseltilir. Bu yüzden:
 | 2 Aralık 2026 | Tarayıcıda kayıt → giriş → ekip oluşturma; derin bağlantıda sayfa yenileme | Çalıştı, oturum korundu |
 | 2 Aralık 2026 | Uygulama konteynerini yeniden başlatma | Migrasyon "Already up to date", veri korundu |
 | 2 Aralık 2026 | İmaj `NODE_ENV=production` ve güçlü anahtarla | Giriş çerezi `HttpOnly; Secure; SameSite=Lax` |
+| 2 Aralık 2026 | Yerel Docker imajında PDF dışa aktarma (#51) | `%PDF-1.4`, 68 KB, 0,4 sn; Türkçe karakterler doğru, `<script>` düz metin |
+| 2 Aralık 2026 | **Staging** ilk dağıtım (`main`, 05a335b): `/health`, arayüz, derin bağlantı | 200; CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, HSTS başlıkları geliyor |
+| 2 Aralık 2026 | **Staging** API duman testi: kayıt → giriş → ekip → faz → görev → YZ kaydı → puanlama (2,1,2) → onaya gönderme → beyan özeti → Markdown → PDF → çıkış | Hepsi beklenen kodla döndü; DIR% 3 (Senaryo D); çerez `HttpOnly; Secure; SameSite=Lax`; tek üyeli ekipte kayıt "onaysız (R-08)" |
+| 2 Aralık 2026 | **Staging** PDF | `%PDF-1.4`, 66 KB, ~11 sn (ücretsiz planda Chromium soğuk başlangıcı; 30 sn sınırının altında). Türkçe karakterler ve `<script>` düz metin doğru |
