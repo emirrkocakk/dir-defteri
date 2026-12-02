@@ -1,3 +1,4 @@
+import { redactSecrets } from "../security/secrets.js";
 import type { TeamRole } from "../teams/teamService.js";
 
 export type AiTool = "claude" | "chatgpt" | "copilot" | "gemini" | "other";
@@ -127,15 +128,15 @@ function escapeLineStart(line: string): string {
   return line.replace(/^(\s*)([-+])(\s+)/, "$1\\$2$3");
 }
 
-/** Tek satırlık başlık/alan değerlerini kaçışlar ve satır sonlarını boşluğa çevirir. */
+/** Tek satırlık başlık/alan değerlerindeki gizli anahtarları maskeler ve kaçışlar. */
 export function formatInlineText(value: string): string {
-  const collapsed = value.replace(/\r\n|\r|\n/g, " ").trim();
+  const collapsed = redactSecrets(value).replace(/\r\n|\r|\n/g, " ").trim();
   return escapeMarkdown(collapsed);
 }
 
-/** Çok satırlı kullanıcı metnini kaçışlayıp Markdown alıntı bloğuna (`> `) alır. */
+/** Çok satırlı kullanıcı metnindeki gizli anahtarları maskeler, kaçışlar ve alıntı bloğuna (`> `) alır. */
 export function formatBlockText(value: string, fallback = "Belirtilmedi"): string[] {
-  const trimmed = value.trim();
+  const trimmed = redactSecrets(value).trim();
   if (!trimmed) {
     return [`> ${fallback}`];
   }

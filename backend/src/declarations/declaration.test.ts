@@ -17,6 +17,11 @@ import {
 } from "./declarationFormatter.js";
 import { createDeclarationRouter } from "./declarationRouter.js";
 import type { DeclarationService } from "./declarationService.js";
+import {
+  createPuppeteerPdfRenderer,
+  markdownToSafeHtml,
+} from "./pdfRenderer.js";
+import { redactSecrets } from "../security/secrets.js";
 
 // Beklenen değerler openapi.yaml (/declaration/summary, /declaration), UC-06, FR-11, R-08, R-17,
 // R-20, T9, T10, TC-15 ve TC-22'den elle çıkarılmıştır.
@@ -231,6 +236,48 @@ describe("T9: Markdown kaçışı, alıntı bloğu ve içerik koruması", () => 
     expect(markdown).not.toContain("\n## Sahte başlık");
     expect(markdown).not.toContain("<script>");
     expect(markdown).not.toContain("&lt;");
+  });
+
+  it("FR-16 / T7: onaylanmış kayıttaki gizli anahtarlar Markdown ve HTML/PDF beyanında [GİZLENDİ] olarak maskelenir", () => {
+    const fakeApiKey = ["sk", "-1234567890abcdef"].join("");
+    const fakeAwsKey = ["AKIA", "IOSFODNN7EXAMPLE"].join("");
+    const fakeGhToken = ["ghp", "_abcdefghijklmnopqrstuvwxyz1234"].join("");
+    const pemKey = [
+      "-----BEGIN ",
+      "PRIVATE KEY-----\nTEST_KEY_BODY_ONLY\n-----END ",
+      "PRIVATE KEY-----",
+    ].join("");
+    const truncatedPem = [
+      "-----BEGIN ",
+      "RSA PRIVATE KEY-----\nKESILMIS_ANAHTAR_GOVDESI_SIZMAMALI",
+    ].join("");
+
+    expect(redactSecrets(`Anahtar: ${fakeApiKey}`)).toBe("Anahtar: [GİZLENDİ]");
+    expect(redactSecrets(`AWS: ${fakeAwsKey}`)).toBe("AWS: [GİZLENDİ]");
+    expect(redactSecrets(`GH: ${fakeGhToken}`)).toBe("GH: [GİZLENDİ]");
+    expect(redactSecrets(pemKey)).toBe("[GİZLENDİ]");
+    expect(redactSecrets(`Ön metin\n${truncatedPem}`)).toBe(
+      "Ön metin\n[GİZLENDİ]"
+    );
+
+    const data = makeMultiMemberPhaseData();
+    data.tasks[0].records[0].warnings = ["SECRET_PATTERN", "VETO_PRIVACY"];
+    data.tasks[0].records[0].prompt = `API anahtarı ${fakeApiKey} ve ${fakeAwsKey} ile çağrı yap`;
+    data.tasks[0].records[0].outputSummary = `Özel anahtar:\n${pemKey}`;
+    data.tasks[0].records[0].humanIntervention = `Kesilmiş anahtar:\n${truncatedPem}`;
+
+    const { markdown } = renderMarkdownDeclaration(data);
+    const html = markdownToSafeHtml(markdown);
+
+    expect(markdown).not.toContain(fakeApiKey);
+    expect(markdown).not.toContain(fakeAwsKey);
+    expect(markdown).not.toContain("TEST_KEY_BODY_ONLY");
+    expect(markdown).not.toContain("KESILMIS_ANAHTAR_GOVDESI_SIZMAMALI");
+    expect(markdown).toContain("\\[GİZLENDİ\\]");
+    expect(html).not.toContain(fakeApiKey);
+    expect(html).not.toContain(fakeAwsKey);
+    expect(html).not.toContain("KESILMIS_ANAHTAR_GOVDESI_SIZMAMALI");
+    expect(html).toContain("[GİZLENDİ]");
   });
 });
 
@@ -453,17 +500,129 @@ describe("TC-15 & TC-22: DIR V2 Markdown beyanı ve API kontratı", () => {
       .expect(403);
     expect(memberRes.body.code).toBe("FORBIDDEN");
 
-    const pdfRes = await request(app)
-      .get(`/api/teams/${TEAM_ID}/declaration?phaseId=${PHASE_ID}&format=pdf`)
-      .set("Cookie", cookieFor(LEAD_ID))
-      .expect(422);
-    expect(pdfRes.body.code).toBe("VALIDATION_ERROR");
-
     const invalidFormatRes = await request(app)
       .get(`/api/teams/${TEAM_ID}/declaration?phaseId=${PHASE_ID}&format=html`)
       .set("Cookie", cookieFor(LEAD_ID))
       .expect(422);
     expect(invalidFormatRes.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("SEC-01: markdownToSafeHtml zararlı HTML/script/SSRF etiketlerini temizler, kod metnini korur", () => {
+    const data = makeMultiMemberPhaseData();
+    data.tasks[0].title = "Array<string> görevi";
+    data.tasks[0].records[0].prompt =
+      'R < 4 ve x<y\n<script>alert("xss")</script>\n<img src="http://169.254.169.254/latest" onerror="alert(1)">';
+
+    const { markdown } = renderMarkdownDeclaration(data);
+    const html = markdownToSafeHtml(markdown);
+
+    expect(html).toContain("Content-Security-Policy");
+    expect(html).toContain("default-src 'none'");
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("Array&lt;string&gt; görevi");
+    expect(html).toContain("R &lt; 4 ve x&lt;y");
+
+    // Ham HTML doğrudan verilse bile DOMPurify temizler
+    const directHtml = markdownToSafeHtml(
+      'Güvenli <script>alert(1)</script><iframe src="http://169.254.169.254"></iframe><img src="x" onerror="alert(1)">'
+    );
+    expect(directHtml).not.toContain("<script");
+    expect(directHtml).not.toContain("<iframe");
+    expect(directHtml).not.toContain("onerror=");
+    expect(directHtml).toContain("Güvenli");
+  });
+
+  it("TC-15 (PDF): 3 onaylı + 1 bekleyen kayıt; application/pdf, %PDF- başlığı ve X-Pending-Records=1", async () => {
+    const data = makeMultiMemberPhaseData();
+    data.tasks[0].records[0].prompt =
+      '<script>alert(1)</script><img src=x onerror=alert(1)>Güvenli PDF girdisi';
+    const app = createApp({
+      config: CONFIG,
+      users: createMemoryUserRepository(),
+      teams: makeStubTeamService(),
+      declarations: createFakeDeclarationService(data),
+      validateResponses: true,
+    });
+
+    const pdfRes = await request(app)
+      .get(`/api/teams/${TEAM_ID}/declaration?phaseId=${PHASE_ID}&format=pdf`)
+      .set("Cookie", cookieFor(LEAD_ID))
+      .expect(200);
+
+    expect(pdfRes.headers["content-type"]).toContain("application/pdf");
+    expect(pdfRes.headers["x-pending-records"]).toBe("1");
+    expect(pdfRes.headers["content-disposition"]).toContain(
+      'filename="dir-beyani-faz-3.pdf"'
+    );
+    expect(Buffer.isBuffer(pdfRes.body)).toBe(true);
+    expect(pdfRes.body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(pdfRes.body.length).toBeGreaterThan(1000);
+  });
+
+  it("TC-22 (PDF): tek üyeli ekipte 1 bekleyen kayıt PDF olarak üretilir (X-Pending-Records=0)", async () => {
+    const soloData: PhaseDeclarationData = {
+      team: {
+        id: TEAM_ID,
+        name: "Tek Kişilik Ekip",
+        course: "Yazılım Kalite Standartları",
+        term: "2026 Güz",
+      },
+      phase: {
+        id: PHASE_ID,
+        number: 1,
+        name: "Başlangıç",
+        startDate: "2026-10-01",
+        endDate: "2026-10-31",
+      },
+      members: [{ userId: LEAD_ID, name: "Deniz Lider", role: "lead" }],
+      tasks: [
+        {
+          id: "40000000-0000-4000-8000-000000000010",
+          title: "Tek üyeli görev",
+          highRisk: false,
+          noAiUsed: false,
+          records: [
+            makeRecord({
+              id: "50000000-0000-4000-8000-000000000010",
+              ownerId: LEAD_ID,
+              purpose: "Tek üye bekleyen kaydı",
+              status: "pending_review",
+            }),
+          ],
+        },
+      ],
+    };
+
+    let capturedMarkdown = "";
+    const realRenderer = createPuppeteerPdfRenderer();
+    const miniApp = express();
+    miniApp.use((req, _res, next) => {
+      req.userId = LEAD_ID;
+      next();
+    });
+    miniApp.use(
+      "/api",
+      createDeclarationRouter(createFakeDeclarationService(soloData), {
+        pdfRenderer: {
+          async renderMarkdownToPdf(markdown, timeoutMs) {
+            capturedMarkdown = markdown;
+            return realRenderer.renderMarkdownToPdf(markdown, timeoutMs);
+          },
+        },
+      })
+    );
+    miniApp.use(errorHandler);
+
+    const pdfRes = await request(miniApp)
+      .get(`/api/teams/${TEAM_ID}/declaration?phaseId=${PHASE_ID}&format=pdf`)
+      .expect(200);
+
+    expect(pdfRes.headers["content-type"]).toContain("application/pdf");
+    expect(pdfRes.headers["x-pending-records"]).toBe("0");
+    expect(capturedMarkdown).toContain("onaysız");
+    expect(pdfRes.body.subarray(0, 5).toString("ascii")).toBe("%PDF-");
   });
 
   it("T10: dışa aktarma belirlenen zaman aşımını aşarsa hata döner", async () => {
