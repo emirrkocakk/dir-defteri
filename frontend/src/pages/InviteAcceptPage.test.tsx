@@ -41,7 +41,8 @@ describe('Davet bağlantısı oluşturma (lider)', () => {
 
   it('öğretim üyesi için tek kullanımlık bağlantı üretir', async () => {
     const { user } = uygulamayiAc(`/ekipler/${EKIP}`)
-    const kutu = await screen.findByRole('region', { name: 'Ekibe davet et' })
+    await user.click(await screen.findByRole('button', { name: '+ Üye ekle' }))
+    const kutu = screen.getByRole('tabpanel')
     await user.selectOptions(within(kutu).getByLabelText('Davet edilen kişinin rolü'), 'evaluator')
     await user.click(within(kutu).getByRole('button', { name: 'Bağlantı oluştur' }))
     const baglanti = await within(kutu).findByLabelText('Davet bağlantısı')
@@ -51,11 +52,29 @@ describe('Davet bağlantısı oluşturma (lider)', () => {
     expect(kutu).toHaveTextContent(/Tek kullanımlık; .* tarihine kadar geçerli/)
   })
 
+  it('"Üye ekle" paneli açar/kapatır; e-postayla davet sekmesi görünür ama kapalıdır', async () => {
+    const { user } = uygulamayiAc(`/ekipler/${EKIP}`)
+    const ekle = await screen.findByRole('button', { name: '+ Üye ekle' })
+    expect(ekle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(ekle)
+    expect(screen.getByRole('tab', { name: 'Bağlantıyla davet et' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await user.click(screen.getByRole('tab', { name: 'E-postayla davet et' }))
+    const panel = screen.getByRole('tabpanel')
+    expect(panel).toHaveTextContent('Bu seçenek henüz çalışmıyor')
+    expect(within(panel).getByLabelText('Davet edilecek kişinin e-postası')).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'Davet gönder' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Kapat' }))
+    expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument()
+  })
+
   it('lider olmayan üye davet kutusunu görmez', async () => {
     db.get().oturum = EKIP_ARKADASI.id
     uygulamayiAc(`/ekipler/${EKIP}`)
     await screen.findByRole('heading', { name: 'Kalite Kaşifleri' })
-    expect(screen.queryByRole('region', { name: 'Ekibe davet et' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Üye ekle' })).not.toBeInTheDocument()
   })
 })
 
@@ -69,7 +88,7 @@ describe('Davetle katılma', () => {
       'role',
       'status',
     )
-    expect(screen.getByRole('list', { name: 'Ekip üyeleri' })).toHaveTextContent(
+    expect(screen.getByRole('table', { name: 'Ekip üyeleri' })).toHaveTextContent(
       `${YENI.name} (sen)`,
     )
     expect(davet.kullanildi).toBe(true)

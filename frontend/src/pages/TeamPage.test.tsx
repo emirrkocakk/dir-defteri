@@ -19,12 +19,12 @@ describe('Ekip sayfası', () => {
 
   it('üyeleri lider önce, değerlendirici sonda gösterir; kendini "(sen)" diye işaretler', async () => {
     uygulamayiAc(`/ekipler/${EKIP}`)
-    const liste = await screen.findByRole('list', { name: 'Ekip üyeleri' })
-    const uyeler = within(liste).getAllByRole('listitem')
+    const tablo = await screen.findByRole('table', { name: 'Ekip üyeleri' })
+    const uyeler = within(tablo).getAllByRole('row').slice(1)
     expect(uyeler).toHaveLength(3)
-    expect(uyeler[0]).toHaveTextContent(`${DEMO_KULLANICI.name} (sen)· Lider`)
-    expect(uyeler[1]).toHaveTextContent(EKIP_ARKADASI.name)
-    expect(uyeler[2]).toHaveTextContent(`${DEGERLENDIRICI.name}· Öğretim üyesi`)
+    expect(uyeler[0]).toHaveTextContent(`${DEMO_KULLANICI.name} (sen)Lider`)
+    expect(uyeler[1]).toHaveTextContent(`${EKIP_ARKADASI.name}Üye`)
+    expect(uyeler[2]).toHaveTextContent(`${DEGERLENDIRICI.name}Öğretim üyesi`)
   })
 
   it('üye sayısı en azın altındaysa "ekip eksik" uyarısı gösterir', async () => {

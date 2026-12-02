@@ -26,7 +26,7 @@ describe('Öğretim üyesi (salt okunur)', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Onay kuyruğu/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Beyanı dışa aktar' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Ekibe davet et' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Üye ekle' })).not.toBeInTheDocument()
   })
 
   it('görev sayfasında kayıt ekleyemez, "YZ kullanılmadı" işaretleyemez', async () => {

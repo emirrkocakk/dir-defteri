@@ -3,45 +3,19 @@ import { Link, useLocation, useParams } from 'react-router'
 import { api, type Team } from '../api/client'
 import { hataMesaji } from '../api/errors'
 import { useAuth } from '../auth/useAuth'
-import { DavetKutusu } from '../components/DavetKutusu'
 import { EkipGorevleri } from '../components/EkipGorevleri'
 import { KonumCubugu } from '../components/KonumCubugu'
 import { SaltOkunurNotu } from '../components/SaltOkunurNotu'
 import { Uyari, Yukleniyor } from '../components/ui'
-import { ROL } from '../dir/roller'
+import { UyelerKarti } from '../components/UyelerKarti'
 
 // UC-01 / UC-02: ekip sayfası (ekran haritası, Onur Özcan). Ekip bilgisi, üyeler, "ekip eksik"
-// uyarısı, onay kuyruğu bağlantısı ve faz faz görevler.
+// uyarısı, üyeler ve davet kartı, onay kuyruğu bağlantısı ve faz faz görevler.
 
 type Uye = Team['members'][number]
 
 const BAGLANTI_DUGMESI =
   'inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50'
-
-/** Lider önce, sonra üyeler, en sonda değerlendirici; aynı rolde ada göre. */
-const ROL_SIRASI: Record<Uye['role'], number> = { lead: 0, member: 1, evaluator: 2 }
-
-function UyeListesi({ uyeler, benimId }: { uyeler: Uye[]; benimId?: string }) {
-  const sirali = [...uyeler].sort(
-    (a, b) => ROL_SIRASI[a.role] - ROL_SIRASI[b.role] || a.name.localeCompare(b.name, 'tr'),
-  )
-  return (
-    <ul aria-label="Ekip üyeleri" className="flex flex-wrap gap-2">
-      {sirali.map((u) => (
-        <li
-          key={u.userId}
-          className={`rounded-full px-3 py-1 text-sm ${
-            u.role === 'lead' ? 'bg-marka-50 text-marka-800' : 'bg-slate-100 text-slate-700'
-          }`}
-        >
-          {u.name}
-          {u.userId === benimId && ' (sen)'}
-          {u.role !== 'member' && <span className="ml-1 text-xs">· {ROL[u.role]}</span>}
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 /** Pano herkese açık; rolüne göre: lider beyanı dışa aktarır; değerlendirici dışındakiler onay kuyruğunu açar. */
 function EkipBaglantilari({
@@ -130,13 +104,7 @@ export function TeamPage() {
       <Bildirim />
       {benimRolum === 'evaluator' && <SaltOkunurNotu />}
       <EksikUyarisi ekip={ekip} />
-      <section aria-labelledby="uyeler-baslik" className="flex flex-col gap-3">
-        <h2 id="uyeler-baslik" className="text-lg font-semibold text-slate-900">
-          Üyeler
-        </h2>
-        <UyeListesi uyeler={ekip.members} benimId={user?.id} />
-      </section>
-      {benimRolum === 'lead' && <DavetKutusu ekipId={ekip.id} />}
+      <UyelerKarti ekip={ekip} benimId={user?.id} />
       <section aria-labelledby="gorevler-baslik" className="flex flex-col gap-3">
         <h2 id="gorevler-baslik" className="text-lg font-semibold text-slate-900">
           Görevler
