@@ -858,7 +858,7 @@ components:
         name: { type: string }
         taskCount: { type: integer, minimum: 0 }
         recordCount: { type: integer, minimum: 0 }
-        averageDirPercent: { type: [number, 'null'], description: Puanlanmış kayıt yoksa null }
+        averageDirPercent: { type: [number, 'null'], description: 'Ortalamaya yalnız onaylı (approved) ve puanlı kayıtlar girer; veto 0 olarak girer; bir ondalığa yuvarlanır. Böyle kayıt yoksa null.' }
     DeclarationSummary:
       type: object
       required: [approved, pending, unreviewedIncluded, noAiTasks]
