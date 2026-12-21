@@ -1,0 +1,307 @@
+{
+  "root_group": {
+    "checks": {},
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": {
+      "setup": {
+        "name": "setup",
+        "path": "::setup",
+        "id": "5c0f8025f7e0b6654089e5b00e950f1a",
+        "groups": {},
+        "checks": {
+          "setup register 201": {
+            "name": "setup register 201",
+            "path": "::setup::setup register 201",
+            "id": "444f3be95e9cf11e09e7b006e7ea9250",
+            "passes": 1,
+            "fails": 0
+          },
+          "setup login 200": {
+            "name": "setup login 200",
+            "path": "::setup::setup login 200",
+            "id": "043b52a0a235f588292aaaf237cf0961",
+            "passes": 1,
+            "fails": 0
+          },
+          "setup team 201": {
+            "name": "setup team 201",
+            "path": "::setup::setup team 201",
+            "id": "6f11c2afe03723df52834786a6cd31da",
+            "passes": 1,
+            "fails": 0
+          },
+          "setup phase 201": {
+            "name": "setup phase 201",
+            "path": "::setup::setup phase 201",
+            "id": "e7e89cd8f990b2d769b88c7e5c248a35",
+            "passes": 1,
+            "fails": 0
+          },
+          "setup task 201": {
+            "id": "52c9eff318652928778792c08c9eaa0a",
+            "passes": 1,
+            "fails": 0,
+            "name": "setup task 201",
+            "path": "::setup::setup task 201"
+          }
+        }
+      },
+      "1. Giriş": {
+        "name": "1. Giriş",
+        "path": "::1. Giriş",
+        "id": "0dd149208f1875a2be8e3285e62dae89",
+        "groups": {},
+        "checks": {
+          "login 200": {
+            "id": "0c08fafef9493ca2afb611d89704fc19",
+            "passes": 50,
+            "fails": 0,
+            "name": "login 200",
+            "path": "::1. Giriş::login 200"
+          }
+        }
+      },
+      "2. Görev listesi": {
+        "name": "2. Görev listesi",
+        "path": "::2. Görev listesi",
+        "id": "7c8763206626b28ba99374376b7c5dbd",
+        "groups": {},
+        "checks": {
+          "tasks 200": {
+            "path": "::2. Görev listesi::tasks 200",
+            "id": "32740f60bf0b0f72abb9afb60fc143f1",
+            "passes": 4871,
+            "fails": 0,
+            "name": "tasks 200"
+          }
+        }
+      },
+      "3. YZ kaydı ekleme": {
+        "name": "3. YZ kaydı ekleme",
+        "path": "::3. YZ kaydı ekleme",
+        "id": "364a7a1669c064bf5ce1ebdab0d8a0f5",
+        "groups": {},
+        "checks": {
+          "create record 201": {
+            "name": "create record 201",
+            "path": "::3. YZ kaydı ekleme::create record 201",
+            "id": "247d99770bb517eaa1f2e0df31ef3adb",
+            "passes": 4871,
+            "fails": 0
+          }
+        }
+      },
+      "4. DIR puanlama": {
+        "checks": {
+          "score 200": {
+            "fails": 0,
+            "name": "score 200",
+            "path": "::4. DIR puanlama::score 200",
+            "id": "a5e1e08597b61cb48509a19394795227",
+            "passes": 4871
+          }
+        },
+        "name": "4. DIR puanlama",
+        "path": "::4. DIR puanlama",
+        "id": "e2c71ca748719e6a117e3bf6bec3c76b",
+        "groups": {}
+      },
+      "5. Beyan özeti": {
+        "id": "c51c200e3c638a8f6beb1dea4a518c50",
+        "groups": {},
+        "checks": {
+          "declaration summary 200": {
+            "name": "declaration summary 200",
+            "path": "::5. Beyan özeti::declaration summary 200",
+            "id": "86d515e01dbd7a719727b0f407405d8e",
+            "passes": 4871,
+            "fails": 0
+          }
+        },
+        "name": "5. Beyan özeti",
+        "path": "::5. Beyan özeti"
+      }
+    }
+  },
+  "metrics": {
+    "data_received": {
+      "rate": 70578.57915741453,
+      "count": 23715166
+    },
+    "group_duration": {
+      "max": 1976.896802,
+      "p(90)": 1108.0978758,
+      "p(95)": 1267.1933826499996,
+      "avg": 563.2366222312361,
+      "min": 3.875615,
+      "med": 504.292859
+    },
+    "http_req_connecting": {
+      "min": 0,
+      "med": 0,
+      "max": 10.520969,
+      "p(90)": 0,
+      "p(95)": 0,
+      "avg": 0.005085701980654074
+    },
+    "iteration_duration": {
+      "avg": 3259.4148721786073,
+      "min": 1067.347535,
+      "med": 3174.005356,
+      "max": 6097.882427,
+      "p(90)": 5216.741025,
+      "p(95)": 5569.5382850000005
+    },
+    "http_reqs": {
+      "count": 19539,
+      "rate": 58.14991377908645
+    },
+    "http_req_duration{expected_response:true}": {
+      "min": 3.77284,
+      "med": 503.924617,
+      "max": 1976.755481,
+      "p(90)": 1107.920089,
+      "p(95)": 1266.9916007999996,
+      "avg": 562.9898767925708
+    },
+    "http_req_sending": {
+      "p(90)": 0.0239282,
+      "p(95)": 0.029278799999999976,
+      "avg": 0.014465337069450858,
+      "min": 0.002532,
+      "med": 0.010174,
+      "max": 0.609512
+    },
+    "http_req_duration{group:::5. Beyan özeti}": {
+      "avg": 576.6018196185591,
+      "min": 8.915575,
+      "med": 547.602761,
+      "max": 1621.653143,
+      "p(90)": 1080.115488,
+      "p(95)": 1189.365231,
+      "thresholds": {
+        "p(95)<=500": true
+      }
+    },
+    "data_sent": {
+      "count": 9302623,
+      "rate": 27685.486737772993
+    },
+    "http_req_receiving": {
+      "p(90)": 0.1113014,
+      "p(95)": 0.14158679999999993,
+      "avg": 0.08368878412405947,
+      "min": 0.01412,
+      "med": 0.075657,
+      "max": 1.812956
+    },
+    "vus_max": {
+      "value": 50,
+      "min": 50,
+      "max": 50
+    },
+    "http_req_duration": {
+      "p(95)": 1266.9916007999996,
+      "avg": 562.9898767925708,
+      "min": 3.77284,
+      "med": 503.924617,
+      "max": 1976.755481,
+      "p(90)": 1107.920089,
+      "thresholds": {
+        "p(95)<=500": true
+      }
+    },
+    "iterations": {
+      "count": 4871,
+      "rate": 14.49655714304366
+    },
+    "http_req_waiting": {
+      "p(95)": 1266.9142080999995,
+      "avg": 562.8917226713731,
+      "min": 3.662404,
+      "med": 503.836995,
+      "max": 1976.652169,
+      "p(90)": 1107.7957544
+    },
+    "vus": {
+      "value": 1,
+      "min": 0,
+      "max": 50
+    },
+    "http_req_duration{group:::4. DIR puanlama}": {
+      "min": 15.362065,
+      "med": 672.683668,
+      "max": 1976.755481,
+      "p(90)": 1337.886055,
+      "p(95)": 1467.951268,
+      "avg": 708.0606805356181,
+      "thresholds": {
+        "p(95)<=500": true
+      }
+    },
+    "http_req_failed": {
+      "passes": 0,
+      "fails": 19539,
+      "thresholds": {
+        "rate<0.01": false
+      },
+      "value": 0
+    },
+    "http_req_blocked": {
+      "max": 10.585885,
+      "p(90)": 0.004397,
+      "p(95)": 0.005056,
+      "avg": 0.00871380971390552,
+      "min": 0.000612,
+      "med": 0.002722
+    },
+    "checks": {
+      "passes": 19539,
+      "fails": 0,
+      "value": 1
+    },
+    "http_req_duration{group:::1. Giriş}": {
+      "min": 218.770215,
+      "med": 230.4790855,
+      "max": 423.024487,
+      "p(90)": 280.1632463,
+      "p(95)": 304.37480094999995,
+      "avg": 246.6389275,
+      "thresholds": {
+        "p(95)<=500": false
+      }
+    },
+    "http_req_duration{group:::3. YZ kaydı ekleme}": {
+      "max": 1641.131454,
+      "p(90)": 1122.339479,
+      "p(95)": 1245.534416,
+      "avg": 598.2109146963645,
+      "min": 9.077629,
+      "med": 565.478512,
+      "thresholds": {
+        "p(95)<=500": true
+      }
+    },
+    "http_req_tls_handshaking": {
+      "p(90)": 0,
+      "p(95)": 0,
+      "avg": 0,
+      "min": 0,
+      "med": 0,
+      "max": 0
+    },
+    "http_req_duration{group:::2. Görev listesi}": {
+      "max": 1161.166877,
+      "p(90)": 709.749127,
+      "p(95)": 805.8145325,
+      "avg": 372.792516807227,
+      "min": 3.77284,
+      "med": 347.533646,
+      "thresholds": {
+        "p(95)<=500": true
+      }
+    }
+  }
+}

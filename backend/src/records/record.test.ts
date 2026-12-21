@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
-import { createDb } from "../../prisma/db.js";
+import { createDb, type Db } from "../../prisma/db.js";
 import { createApp } from "../app.js";
+import { HttpError } from "../http/errors.js";
 import { SESSION_COOKIE, signSession } from "../auth/session.js";
 import { createPrismaUserRepository } from "../auth/userRepository.js";
 import type { AppConfig } from "../config.js";
@@ -472,5 +473,134 @@ describe.runIf(TEST_DATABASE_URL)("YZ kayıt uçları (test DB)", () => {
     expect(history.map((entry) => entry.action)).toEqual(
       expect.arrayContaining(["updated", "scored", "approval_reset"])
     );
+  });
+
+  /**
+   * F4-04 beyaz kutu: reviewRecord temel yolları (docs/test/beyaz-kutu-mccabe.md, bölüm 2b).
+   * Yalnız mevcut testlerin çalıştırmadığı yollar: Y2 (TC-43) ve Y4 (TC-44).
+   */
+  async function pendingRecord(ctx: Awaited<ReturnType<typeof createContext>>) {
+    const created = await createRecord(ctx);
+    await request(app)
+      .put(`/api/ai-records/${created.body.id}/score`)
+      .set("Cookie", cookieFor(ctx.member.id))
+      .send({
+        d: 4,
+        i: 4,
+        r: 4,
+        dReason: "Bağlam incelendi",
+        iReason: "Yönlendirme yapıldı",
+        rReason: "Testler çalıştırıldı",
+      })
+      .expect(200);
+    await request(app)
+      .post(`/api/ai-records/${created.body.id}/submit`)
+      .set("Cookie", cookieFor(ctx.member.id))
+      .expect(200);
+    return created.body.id as string;
+  }
+
+  it("TC-43 / Y2: başka ekibin üyesi kaydı inceleyemez (404), kayıt değişmez (T6, IDOR)", async () => {
+    const ctx = await createContext("TC-43 ekibi");
+    const other = await createContext("TC-43 yabancı ekip");
+    const recordId = await pendingRecord(ctx);
+
+    const denied = await request(app)
+      .post(`/api/ai-records/${recordId}/review`)
+      .set("Cookie", cookieFor(other.member.id))
+      .send({ decision: "approve" })
+      .expect(404);
+    expect(denied.body.code).toBe("NOT_FOUND");
+
+    const unchanged = await request(app)
+      .get(`/api/ai-records/${recordId}`)
+      .set("Cookie", cookieFor(ctx.member.id))
+      .expect(200);
+    expect(unchanged.body).toMatchObject({
+      status: "pending_review",
+      reviewerId: null,
+    });
+  });
+
+  it("TC-44 / Y4: kayıt sahibi olmayan lider kaydı onaylar (FR-10)", async () => {
+    const ctx = await createContext("TC-44 ekibi");
+    const recordId = await pendingRecord(ctx);
+
+    const approved = await request(app)
+      .post(`/api/ai-records/${recordId}/review`)
+      .set("Cookie", cookieFor(ctx.lead.id))
+      .send({ decision: "approve" })
+      .expect(200);
+    expect(approved.body).toMatchObject({
+      status: "approved",
+      reviewerId: ctx.lead.id,
+      reviewComment: null,
+    });
+  });
+});
+
+/**
+ * TC-45 / Y8 (F4-04): güncellemeden sonra kayıt okunamazsa 404 döner.
+ * API'de kayıt silme ucu olmadığı için bu savunmacı dal yalnız sahte Db ile çalıştırılabilir.
+ * Sahte Db, reviewRecord'un dokunduğu tabloları (AiRecord, Membership, AuditLog) ve transaction'ı taklit eder.
+ */
+describe("reviewRecord savunmacı dal (birim, test DB gerekmez)", () => {
+  function vanishingRecordDb() {
+    const record = {
+      id: "kayit-1",
+      teamId: "ekip-1",
+      ownerId: "sahip",
+      status: "pending_review",
+      warnings: [],
+      reviewerId: null,
+      reviewComment: null,
+    };
+    const calls = { reads: 0, updates: 0, audits: 0 };
+    const orm = {
+      public: {
+        AiRecord: {
+          select: () => ({
+            where: () => ({
+              // 1. okuma: visibleRecord; 2. okuma: güncellemeden sonra (kayıt kaybolmuş).
+              first: async () => (++calls.reads === 1 ? record : null),
+            }),
+          }),
+          where: () => ({
+            update: async () => {
+              calls.updates++;
+            },
+          }),
+        },
+        Membership: {
+          select: () => ({
+            where: () => ({ first: async () => ({ role: "member" }) }),
+          }),
+        },
+        AuditLog: {
+          create: async () => {
+            calls.audits++;
+          },
+        },
+      },
+    };
+    const db = {
+      orm,
+      transaction: async (fn: (tx: { orm: typeof orm }) => Promise<unknown>) =>
+        fn({ orm }),
+    };
+    return { db: db as unknown as Db, calls };
+  }
+
+  it("TC-45 / Y8: güncellemeden sonra kaybolan kayıt 404 NOT_FOUND ile bildirilir", async () => {
+    const { db, calls } = vanishingRecordDb();
+    const service = createPrismaAiRecordService(db);
+
+    const error = await service
+      .reviewRecord("inceleyen", "kayit-1", { decision: "approve" })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error).toMatchObject({ status: 404, code: "NOT_FOUND" });
+    expect(calls).toEqual({ reads: 2, updates: 1, audits: 1 });
   });
 });

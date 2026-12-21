@@ -14,17 +14,32 @@ const BASE_URL = __ENV.BASE_URL || "http://localhost:3000/api";
 const VUS = Number(__ENV.VUS || 50);
 const DURATION = __ENV.DURATION || "5m";
 
+// Bütün sanal kullanıcılar aynı hesapla girer. Giriş hız sınırı (T1) e-posta + IP başına
+// eşzamanlı denemeleri de sayar: 50 kullanıcı aynı anda girerse sınır aşılır ve 429 döner.
+// Bu yüzden kullanıcılar 30 sn'de kademeli eklenir, ardından DURATION boyunca 50'de sabit kalır.
 export const options = {
   scenarios: {
     dir_defteri_load: {
-      executor: "constant-vus",
-      vus: VUS,
-      duration: DURATION,
+      executor: "ramping-vus",
+      startVUs: 0,
+      stages: [
+        { duration: "30s", target: VUS },
+        { duration: DURATION, target: VUS },
+      ],
+      gracefulRampDown: "5s",
     },
   },
+  // Her sanal kullanıcı bir kez girer ve oturum çerezini korur (k6 varsayılanı her turda siler).
+  noCookiesReset: true,
   thresholds: {
     http_req_duration: ["p(95)<=500"],
     http_req_failed: ["rate<0.01"],
+    // Uç bazında p95: hedef tutmazsa hangi adımın yavaş olduğu özette görünür.
+    "http_req_duration{group:::1. Giriş}": ["p(95)<=500"],
+    "http_req_duration{group:::2. Görev listesi}": ["p(95)<=500"],
+    "http_req_duration{group:::3. YZ kaydı ekleme}": ["p(95)<=500"],
+    "http_req_duration{group:::4. DIR puanlama}": ["p(95)<=500"],
+    "http_req_duration{group:::5. Beyan özeti}": ["p(95)<=500"],
   },
 };
 

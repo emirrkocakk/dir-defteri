@@ -88,8 +88,13 @@ bilgisayardaki yerel PostgreSQL'i durdurun.
 ## Staging
 
 `main` dalına birleşen her sürüm CI kontrolleri geçtikten sonra Render'a otomatik dağıtılır
-([render.yaml](render.yaml)). Adres: *Render kurulumundan sonra eklenecek.* Dağıtım akışı, geri alma ve
+([render.yaml](render.yaml)). Adres: **https://dir-defteri-staging.onrender.com** (ücretsiz plan: 15 dk
+kullanılmayınca uyur, ilk açılış ~1 dk sürebilir). Dağıtım akışı, geri alma ve
 yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
+
+Staging veritabanında demo verisi yoktur (seed yalnız yerelde çalışır). Denemek için **Kayıt olun**
+bağlantısıyla hesap açıp bir ekip oluşturarak başlayın. Onay akışını görmek için ikinci bir hesapla
+ekibe katılmak gerekir (kişi kendi kaydını onaylayamaz).
 
 ## Testleri çalıştırma
 
@@ -100,6 +105,7 @@ yedek için [docs/devreye-alma.md](docs/devreye-alma.md).
 | Frontend | `npm --prefix frontend test` | Vitest + Testing Library + MSW |
 | Uçtan uca (E2E) | `npm --prefix e2e test` (duman seti: `npm --prefix e2e run test:smoke`) | Playwright; önce `docker compose up -d --build`, ilk seferde `npm --prefix e2e ci` ve `npm --prefix e2e exec -- playwright install chromium`. Ayrıntı: [docs/test/e2e.md](docs/test/e2e.md) |
 | Lint | `npm run lint` ve `npm --prefix frontend run lint` | Karmaşıklık ≤ 10 |
+| Performans (k6) | `k6 run perf/load-test.js` | Uygulama açıkken (`docker compose up`); staging ve Docker ile çalıştırma: [perf/README.md](perf/README.md) |
 
 Veritabanı testleri için test DB'si:
 
@@ -139,6 +145,12 @@ Kodu değiştirirken anında yeniden yükleme için uygulamayı Node.js ile, yal
    tekrar çalıştırılabilir. Veriler gerçek kişilere ait değildir. Prisma komutları kök `.env`
    dosyasındaki `DATABASE_URL` değerini kullanır; test veritabanı `TEST_DATABASE_URL` ile
    `localhost:5433` üzerinden ayrıdır.
+
+   **Demo hesapları (yalnız yerel):** `seed.user01@dir-defteri.example` … `seed.user08@dir-defteri.example`,
+   ortak parola `12345678`. Her ekipte bir lider ve üyeler vardır: 01, 04, 07 lider; 02–03, 05–06, 08
+   üye (ekip 1: 01–03, ekip 2: 04–06, ekip 3: 07–08). Onay akışını denemek için aynı ekipten iki
+   hesapla giriş yapın (kişi kendi kaydını onaylayamaz). Parola herkesçe bilindiği için seed
+   staging'de ya da herkese açık bir ortamda çalıştırılmaz.
 
 5. Backend'i başlatın: `npm --prefix backend run dev`. API `http://localhost:3000/api`
    altındadır ve her istek `openapi.yaml`'a göre doğrulanır. `.env`'deki `JWT_SECRET` en az 32
