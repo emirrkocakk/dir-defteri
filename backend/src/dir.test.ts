@@ -176,3 +176,115 @@ describe("calculateDirScore", () => {
     );
   });
 });
+
+/**
+ * F4-04 beyaz kutu: calculateDirScore temel yolları (docs/test/beyaz-kutu-mccabe.md, bölüm 2).
+ * V(G) = 8; kararlar birbirine bağlı olduğu için gerçekleşebilir yol sayısı 7'dir (Y1–Y7).
+ * Beklenen değerler FR-06, FR-08, FR-09, FR-16 ve R-20'den elle hesaplandı.
+ */
+describe("calculateDirScore beyaz kutu temel yolları (F4-04)", () => {
+  function run(
+    d: number,
+    i: number,
+    r: number,
+    flags: { highRisk?: boolean; noAiUsed?: boolean; privacyVeto?: boolean }
+  ) {
+    return calculateDirScore({
+      d,
+      i,
+      r,
+      highRisk: flags.highRisk ?? false,
+      noAiUsed: flags.noAiUsed ?? false,
+      privacyVeto: flags.privacyVeto ?? false,
+    });
+  }
+
+  it("TC-36 / Y1: vetosuz kayıt 0,8 × 3 × 4 × 5 = 48 puan alır", () => {
+    expect(run(3, 4, 5, {})).toEqual({
+      applicable: true,
+      d: 3,
+      i: 4,
+      r: 5,
+      dirPercent: 48,
+      band: "36-60",
+      vetoed: false,
+      warnings: [],
+    });
+  });
+
+  it("TC-37 / Y2: YZ kullanılmadıysa puan uygulanmaz ve veto da uygulanmaz", () => {
+    expect(
+      run(1, 1, 1, { highRisk: true, noAiUsed: true, privacyVeto: true })
+    ).toEqual({ applicable: false });
+  });
+
+  it("TC-38 / Y3: yüksek riskte R = 4 veto sınırının üstündedir, 80 puan", () => {
+    expect(run(5, 5, 4, { highRisk: true })).toEqual({
+      applicable: true,
+      d: 5,
+      i: 5,
+      r: 4,
+      dirPercent: 80,
+      band: "61-100",
+      vetoed: false,
+      warnings: [],
+    });
+  });
+
+  it("TC-39 / Y4: yüksek riskte R = 3 veto edilir, D değişmez", () => {
+    expect(run(5, 5, 3, { highRisk: true })).toEqual({
+      applicable: true,
+      d: 5,
+      i: 5,
+      r: 3,
+      dirPercent: 0,
+      band: "0-10",
+      vetoed: true,
+      warnings: ["VETO_LOW_REVIEW"],
+    });
+  });
+
+  it("TC-40 / Y5: gizlilik vetosu D'yi 1 yapar ve puanı 0'a indirir", () => {
+    expect(run(5, 5, 5, { privacyVeto: true })).toEqual({
+      applicable: true,
+      d: 1,
+      i: 5,
+      r: 5,
+      dirPercent: 0,
+      band: "0-10",
+      vetoed: true,
+      warnings: ["VETO_PRIVACY"],
+    });
+  });
+
+  it("TC-41 / Y6: yüksek riskte R = 5 iken yalnız gizlilik vetosu uygulanır", () => {
+    expect(run(2, 5, 5, { highRisk: true, privacyVeto: true })).toEqual({
+      applicable: true,
+      d: 1,
+      i: 5,
+      r: 5,
+      dirPercent: 0,
+      band: "0-10",
+      vetoed: true,
+      warnings: ["VETO_PRIVACY"],
+    });
+  });
+
+  it("TC-42 / Y7: iki veto birlikte uygulanır, iki uyarı da döner", () => {
+    const result = run(4, 2, 3, { highRisk: true, privacyVeto: true });
+    expect(result).toMatchObject({
+      applicable: true,
+      d: 1,
+      i: 2,
+      r: 3,
+      dirPercent: 0,
+      band: "0-10",
+      vetoed: true,
+    });
+    // Gereksinim uyarıların sırasını belirtmez; küme olarak karşılaştırılır.
+    expect("warnings" in result ? [...result.warnings].sort() : null).toEqual([
+      "VETO_LOW_REVIEW",
+      "VETO_PRIVACY",
+    ]);
+  });
+});
